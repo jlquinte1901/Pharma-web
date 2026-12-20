@@ -75,6 +75,7 @@ ESLint boundaries enforce:
 - `/portal/accept-invite/:token`
 - `/portal` and `/portal/organizations/:organizationId/branches/:branchId`
 - `/admin`
+- `/forbidden`
 
 Legacy backend links such as `/reset-password` and `/accept-invite?token=…` redirect to the portal paths.
 

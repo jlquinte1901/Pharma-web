@@ -1,5 +1,6 @@
 export const routes = {
   home: '/',
+  forbidden: '/forbidden',
   portal: '/portal',
   login: '/portal/login',
   forgotPassword: '/portal/forgot-password',

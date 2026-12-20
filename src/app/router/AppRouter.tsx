@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ForbiddenPage } from '@/app/pages/ForbiddenPage'
 import { NotFoundPage } from '@/app/pages/NotFoundPage'
 import { routes } from '@/shared/lib/routes'
 
@@ -26,6 +27,7 @@ export function AppRouter() {
     <Suspense fallback={<AreaLoading />}>
       <Routes>
         <Route path="/" element={<CustomerArea />} />
+        <Route path={routes.forbidden} element={<ForbiddenPage />} />
         <Route path="/portal/*" element={<PortalArea />} />
         <Route path="/admin/*" element={<AdminArea />} />
 

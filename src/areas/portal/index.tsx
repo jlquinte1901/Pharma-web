@@ -1,5 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { RequireAuth, RequireGuest, RequireTwoFactor } from '@/shared/domain/session/guards'
+import {
+  RequireAuth,
+  RequireGuest,
+  RequireOrgMembership,
+  RequireTwoFactor,
+} from '@/shared/domain/session/guards'
+import { PortalLayout } from '@/areas/portal/components/PortalLayout'
 import { AcceptInvitationPage } from '@/areas/portal/pages/AcceptInvitationPage'
 import { ForgotPasswordPage } from '@/areas/portal/pages/ForgotPasswordPage'
 import { LoginPage } from '@/areas/portal/pages/LoginPage'
@@ -29,11 +35,16 @@ export default function PortalArea() {
 
         <Route element={<RequireTwoFactor />}>
           <Route index element={<WorkspaceEntryPage />} />
-          <Route path="organizations/:organizationId" element={<WorkspaceOrganizationPage />} />
-          <Route
-            path="organizations/:organizationId/branches/:branchId"
-            element={<WorkspacePage />}
-          />
+
+          <Route element={<RequireOrgMembership />}>
+            <Route path="organizations/:organizationId" element={<WorkspaceOrganizationPage />} />
+            <Route element={<PortalLayout />}>
+              <Route
+                path="organizations/:organizationId/branches/:branchId"
+                element={<WorkspacePage />}
+              />
+            </Route>
+          </Route>
         </Route>
       </Route>
 

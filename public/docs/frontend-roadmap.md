@@ -13,7 +13,7 @@ Work one phase at a time. Do not start a phase until the previous exit criteria 
 | Phase | Focus | Size | Status |
 |---|---|---|---|
 | F0 | Project foundation | M | ☑ |
-| F1 | Portal authentication | M | ☐ |
+| F1 | Portal authentication | M | ☑ |
 | F2 | Portal basics (branch, items, publishing) | L | ☐ |
 | F3 | Customer search (**demo milestone**) | L | ☐ |
 | F4 | Daily stock workflow | M | ☐ |
@@ -86,13 +86,13 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Features:** PP-01 (auth part), X-03
 
 **Tasks**
-- [ ] Login, logout, forgot password, reset password screens.
-- [ ] 2FA challenge screen and 2FA setup (QR/secret, recovery codes).
-- [ ] `useMe()` session query; route guards (`RequireAuth`, `RequireOrgMembership`); 401 redirects to login with the return path.
-- [ ] Forbidden page for 403.
-- [ ] Accept-invitation page (`/portal/accept-invite/:token`).
-- [ ] Portal layout (sidebar on desktop, drawer on mobile) with organization and branch switcher; active IDs in the URL.
-- [ ] Hide actions the user's permissions don't allow (the API stays the authority).
+- [x] Login, logout, forgot password, reset password screens.
+- [x] 2FA challenge screen and 2FA setup (QR/secret, recovery codes).
+- [x] `useMe()` session query; route guards (`RequireAuth`, `RequireOrgMembership`); 401 redirects to login with the return path.
+- [x] Forbidden page for 403.
+- [x] Accept-invitation page (`/portal/accept-invite/:token`).
+- [x] Portal layout (sidebar on desktop, drawer on mobile) with organization and branch switcher; active IDs in the URL.
+- [x] Hide actions the user's permissions don't allow (the API stays the authority).
 
 **Exit criteria**
 - An owner logs in with 2FA; logout clears the query cache.

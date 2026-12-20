@@ -46,16 +46,30 @@ api.use({
     return request
   },
   onResponse({ response }) {
-    if (response.status !== 401 || typeof window === 'undefined') {
+    if (typeof window === 'undefined' || import.meta.env.MODE === 'test') {
       return
     }
 
-    if (authPaths.some((path) => window.location.pathname.startsWith(path))) {
+    if (window.location.pathname.startsWith(routes.forbidden)) {
       return
     }
 
-    const redirect = `${window.location.pathname}${window.location.search}`
-    window.location.assign(`${routes.login}?redirect=${encodeURIComponent(redirect)}`)
+    if (response.status === 401) {
+      if (authPaths.some((path) => window.location.pathname.startsWith(path))) {
+        return
+      }
+
+      const redirect = `${window.location.pathname}${window.location.search}`
+      window.location.assign(`${routes.login}?redirect=${encodeURIComponent(redirect)}`)
+    }
+
+    if (
+      response.status === 403 &&
+      !authPaths.some((path) => window.location.pathname.startsWith(path))
+    ) {
+      const from = `${window.location.pathname}${window.location.search}`
+      window.location.assign(`${routes.forbidden}?from=${encodeURIComponent(from)}`)
+    }
   },
 })
 
