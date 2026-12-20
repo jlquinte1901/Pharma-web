@@ -1,23 +1,24 @@
-import { z } from 'zod'
+const rawEnv = import.meta.env as Record<string, string | undefined>
 
-const envSchema = z.object({
-  VITE_API_BASE_URL: z.string().min(1).default('/api'),
-  VITE_MAP_STYLE_URL: z.string().optional(),
-  VITE_SANCTUM_URL: z.string().min(1).default('/sanctum/csrf-cookie'),
-})
+function readString(key: string, fallback?: string): string | undefined {
+  const value = rawEnv[key]
 
-const parsed = envSchema.safeParse(import.meta.env)
+  if (value === undefined || value.trim() === '') {
+    return fallback
+  }
 
-if (!parsed.success) {
-  const details = parsed.error.issues
-    .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-    .join('; ')
+  return value
+}
 
-  throw new Error(`Invalid frontend environment configuration: ${details}`)
+const apiBaseUrl = readString('VITE_API_BASE_URL', '/api')
+const sanctumUrl = readString('VITE_SANCTUM_URL', '/sanctum/csrf-cookie')
+
+if (!apiBaseUrl || !sanctumUrl) {
+  throw new Error('Invalid frontend environment configuration: API and Sanctum URLs are required.')
 }
 
 export const env = {
-  apiBaseUrl: parsed.data.VITE_API_BASE_URL,
-  mapStyleUrl: parsed.data.VITE_MAP_STYLE_URL || undefined,
-  sanctumUrl: parsed.data.VITE_SANCTUM_URL,
+  apiBaseUrl,
+  mapStyleUrl: readString('VITE_MAP_STYLE_URL'),
+  sanctumUrl,
 } as const

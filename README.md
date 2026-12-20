@@ -41,7 +41,7 @@ npm run api:generate
 `src/shared/api/client.ts` sends credentials, adds `X-XSRF-TOKEN` on state-changing requests,
 redirects protected 401 responses to the portal login, and normalises failures to `ApiError`.
 
-Environment variables are validated with Zod in `src/shared/lib/env.ts`:
+Environment variables are read in `src/shared/lib/env.ts` (no runtime dependency in the public bundle):
 
 ```text
 VITE_API_BASE_URL=/api
@@ -69,7 +69,8 @@ ESLint boundaries enforce:
 
 ## Routes
 
-- `/` customer public search
+- `/` customer public search (search state: `?q=&strength=&form=&radius=&area=`)
+- `/pharmacies/:branchId` customer pharmacy detail (`?medicine_id=...` plus the search params for the back link)
 - `/portal/login`, `/portal/forgot-password`, `/portal/reset-password`
 - `/portal/two-factor-challenge`, `/portal/security/two-factor`
 - `/portal/accept-invite/:token`
@@ -82,6 +83,53 @@ ESLint boundaries enforce:
 
 Map preview and address search require `VITE_MAP_STYLE_URL` on the frontend and `MAPBOX_ACCESS_TOKEN`
 on the API. Without them, the branch form still supports manual coordinates and device location.
+
+## Customer search (F3)
+
+- Search-first home with 250 ms debounced medicine autocomplete. React Query aborts in-flight
+  suggestion requests when the term changes. Picking a suggestion fills strength and dosage-form
+  chips that can be removed.
+- Search is anonymous by design, like a maps app: the customer header has no sign-in prompt and
+  no pharmacy-portal buttons. A small "Pharmacy portal" link in the footer goes to `/portal`
+  (owners/staff can also open `/portal` directly); the portal login page links back to search.
+  The API client only redirects 401/403 responses to login/forbidden inside `/portal` and `/admin`,
+  so public pages never pull a customer into the portal auth flow.
+- Search state lives in the URL as `?q=&strength=&form=&radius=&area=`. Customer coordinates are
+  held in memory only (never in the URL, localStorage, or sessionStorage), and the customer must
+  tap "Use my location" before the browser is asked for geolocation.
+- Location options: device location, area search through `/v1/public/geocode`, or manual
+  coordinates as a fallback when area search is not configured. Radius chips: 2 / 5 / 10 km and a
+  wider 25 km option.
+- Results are grouped by the API's `rank_tier` (1 fresh available, 2 overdue available, 3 unknown
+  freshness, 4 reported out of stock, 5 not listed) and the client never re-ranks them.
+- List/Map toggle: the map is lazy-loaded together with MapLibre. When `VITE_MAP_STYLE_URL` is
+  empty, the map shows a blank marker canvas (markers still work, dragging + "Search this area"
+  moves the in-memory search point). Marker and card selection stay in sync.
+- Every result and detail view shows availability with freshness, and never renders a stock
+  quantity. Price is shown only when reported.
+- Pharmacy detail includes address, declared/verified location note, opening hours, Directions and
+  Call buttons, listing status, and the disclaimer.
+- Initial JS for the search route (before opening the map or a detail page) is about 139 KB gzip:
+  `index` 112.4 KB + `customer` 14.7 KB + `error-state` 10.5 KB + `useMutation` 1.0 KB.
+  MapLibre (~274 KB gzip), the map component, the detail page, and the MapLibre worker are
+  separate lazy assets. `maplibre-gl` is excluded from Vite dependency pre-bundling so its worker
+  URL resolves in dev, and the build emits `assets/maplibre-gl-worker.mjs` for production.
+
+### Demo searches (seed data around Cagayan de Oro: 8.4851, 124.6472)
+
+Because Mapbox is not configured, use "Enter coordinates manually" with `8.4851` / `124.6472`
+(or allow browser location if you are in the area). Radius 10 km shows all 9 demo branches.
+
+| Search                                           | Expected tiers                                     |
+| ------------------------------------------------ | -------------------------------------------------- |
+| Mefenamic Acid 500 mg tablet                     | Tier 1 fresh available (3) + tier 5 not listed (6) |
+| Paracetamol 250 mg tablet (or Aspirin 80 mg)     | Tier 2 overdue available (3) + tier 5 (6)          |
+| Paracetamol 500 mg tablet                        | Tier 3 unknown freshness (3) + tier 5 (6)          |
+| Cetirizine 10 mg tablet                          | Tier 4 reported out of stock (3) + tier 5 (6)      |
+| Azithromycin 250 mg tablet (or Metformin 500 mg) | Tier 5 not listed (9)                              |
+
+The demo Mefenamic Acid listings were re-confirmed through the stock confirmation action so the
+fresh tier is visible; other seed timestamps age according to when the seed last ran.
 
 Legacy backend links such as `/reset-password` and `/accept-invite?token=…` redirect to the portal paths.
 
