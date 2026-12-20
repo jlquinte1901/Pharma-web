@@ -74,8 +74,14 @@ ESLint boundaries enforce:
 - `/portal/two-factor-challenge`, `/portal/security/two-factor`
 - `/portal/accept-invite/:token`
 - `/portal` and `/portal/organizations/:organizationId/branches/:branchId`
+- `/portal/onboarding`
+- `/portal/organizations/:organizationId/branches` (list, new, edit)
+- `/portal/organizations/:organizationId/branches/:branchId/inventory` (list, new, edit/match)
 - `/admin`
 - `/forbidden`
+
+Map preview and address search require `VITE_MAP_STYLE_URL` on the frontend and `MAPBOX_ACCESS_TOKEN`
+on the API. Without them, the branch form still supports manual coordinates and device location.
 
 Legacy backend links such as `/reset-password` and `/accept-invite?token=…` redirect to the portal paths.
 

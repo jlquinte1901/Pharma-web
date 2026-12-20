@@ -1,4 +1,5 @@
-import type { Branch, Me } from '@/shared/domain/session/model/types'
+import type { Me } from '@/shared/domain/session/model/types'
+import type { Branch } from '@/areas/portal/model/branch/types'
 
 export function visibleBranchesFor(me: Me, organizationId: string, branches: Branch[]): Branch[] {
   const membership = me.memberships.find((item) => item.organization.id === organizationId)

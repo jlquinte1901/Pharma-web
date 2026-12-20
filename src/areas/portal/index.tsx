@@ -7,8 +7,15 @@ import {
 } from '@/shared/domain/session/guards'
 import { PortalLayout } from '@/areas/portal/components/PortalLayout'
 import { AcceptInvitationPage } from '@/areas/portal/pages/AcceptInvitationPage'
+import { BranchCreatePage } from '@/areas/portal/pages/BranchCreatePage'
+import { BranchEditPage } from '@/areas/portal/pages/BranchEditPage'
+import { BranchesPage } from '@/areas/portal/pages/BranchesPage'
 import { ForgotPasswordPage } from '@/areas/portal/pages/ForgotPasswordPage'
+import { InventoryCreatePage } from '@/areas/portal/pages/InventoryCreatePage'
+import { InventoryEditPage } from '@/areas/portal/pages/InventoryEditPage'
+import { InventoryListPage } from '@/areas/portal/pages/InventoryListPage'
 import { LoginPage } from '@/areas/portal/pages/LoginPage'
+import { OnboardingWizardPage } from '@/areas/portal/pages/OnboardingWizardPage'
 import { ResetPasswordPage } from '@/areas/portal/pages/ResetPasswordPage'
 import { TwoFactorChallengePage } from '@/areas/portal/pages/TwoFactorChallengePage'
 import { TwoFactorSetupPage } from '@/areas/portal/pages/TwoFactorSetupPage'
@@ -34,16 +41,39 @@ export default function PortalArea() {
         <Route path="security/two-factor" element={<TwoFactorSetupPage />} />
 
         <Route element={<RequireTwoFactor />}>
+          <Route path="onboarding" element={<OnboardingWizardPage />} />
           <Route index element={<WorkspaceEntryPage />} />
 
           <Route element={<RequireOrgMembership />}>
-            <Route path="organizations/:organizationId" element={<WorkspaceOrganizationPage />} />
             <Route element={<PortalLayout />}>
+              <Route path="organizations/:organizationId/branches" element={<BranchesPage />} />
+              <Route
+                path="organizations/:organizationId/branches/new"
+                element={<BranchCreatePage />}
+              />
+              <Route
+                path="organizations/:organizationId/branches/:branchId/edit"
+                element={<BranchEditPage />}
+              />
               <Route
                 path="organizations/:organizationId/branches/:branchId"
                 element={<WorkspacePage />}
               />
+              <Route
+                path="organizations/:organizationId/branches/:branchId/inventory"
+                element={<InventoryListPage />}
+              />
+              <Route
+                path="organizations/:organizationId/branches/:branchId/inventory/new"
+                element={<InventoryCreatePage />}
+              />
+              <Route
+                path="organizations/:organizationId/branches/:branchId/inventory/:itemId"
+                element={<InventoryEditPage />}
+              />
             </Route>
+
+            <Route path="organizations/:organizationId" element={<WorkspaceOrganizationPage />} />
           </Route>
         </Route>
       </Route>

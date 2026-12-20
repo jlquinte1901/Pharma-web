@@ -14,7 +14,7 @@ Work one phase at a time. Do not start a phase until the previous exit criteria 
 |---|---|---|---|
 | F0 | Project foundation | M | ☑ |
 | F1 | Portal authentication | M | ☑ |
-| F2 | Portal basics (branch, items, publishing) | L | ☐ |
+| F2 | Portal basics (branch, items, publishing) | L | ☑ |
 | F3 | Customer search (**demo milestone**) | L | ☐ |
 | F4 | Daily stock workflow | M | ☐ |
 | F5 | Import wizard | XL | ☐ |
@@ -108,15 +108,15 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Prerequisite decision:** map and geocoding provider (`VITE_MAP_STYLE_URL`).
 
 **Tasks**
-- [ ] Onboarding wizard: organization info → first branch → map pin → hours → first item.
-- [ ] Branch list and form.
-- [ ] **Location picker** (lazy-loaded MapLibre): address search via the geocode proxy, draggable pin, optional device GPS, confirm. Copy: "Location declared by you"; show Declared/Verified badge.
-- [ ] Branch hours editor (closed days, split hours, validation).
-- [ ] Inventory table: server-side pagination, sort, search, filters (match status, published, low stock).
-- [ ] Item create/edit form (Zod); unit, price, low-stock threshold, availability mode.
-- [ ] Catalog matching panel: fuzzy results are **suggestions**, user must confirm; warn when strength or form differ.
-- [ ] Publish toggle and bulk publish; unmatched items cannot be published, with an explanation.
-- [ ] "Preview as customer" panel (status + freshness, no quantity).
+- [x] Onboarding wizard: organization info → first branch → map pin → hours → first item.
+- [x] Branch list and form.
+- [x] **Location picker** (lazy-loaded MapLibre): address search via the geocode proxy, draggable pin, optional device GPS, confirm. Copy: "Location declared by you"; show Declared/Verified badge.
+- [x] Branch hours editor (closed days, split hours, validation).
+- [x] Inventory table: server-side pagination, sort, search, filters (match status, published, low stock).
+- [x] Item create/edit form (Zod); unit, price, low-stock threshold, availability mode.
+- [x] Catalog matching panel: fuzzy results are **suggestions**, user must confirm; warn when strength or form differ.
+- [x] Publish toggle and bulk publish; unmatched items cannot be published, with an explanation.
+- [x] "Preview as customer" panel (status + freshness, no quantity).
 
 **Exit criteria**
 - An owner creates a branch with a pin and a matched, published item entirely through the UI.
