@@ -2,15 +2,17 @@
 
 React + TypeScript frontend for the PharmaSpot API.
 
+See [the frontend roadmap](public/docs/frontend-roadmap.md) for phase-by-phase delivery.
+
 ## Stack
 
 - Vite 8 + React 19 + TypeScript
-- Tailwind CSS v4
-- shadcn/ui (`base-nova` style, Base UI primitives)
-- React Router
-- TanStack Query
+- Tailwind CSS v4 + shadcn/ui (`base-nova`, Base UI primitives)
+- React Router with lazy-loaded customer, portal, and admin areas
+- TanStack Query, React Hook Form, Zod, date-fns
 - `openapi-typescript` + `openapi-fetch` generated from `../api/api.json`
-- ESLint with `eslint-plugin-boundaries`
+- Vitest + Testing Library + MSW
+- ESLint with architecture boundaries and `jsx-a11y`; Prettier
 
 ## Commands
 
@@ -21,7 +23,9 @@ npm run api:generate
 npm run dev
 npm run typecheck
 npm run lint
+npm run test
 npm run build
+npm run format:check
 ```
 
 The Vite dev server proxies `/api` and `/sanctum` to `http://127.0.0.1:8000`.
@@ -34,55 +38,67 @@ The generated schema lives at `src/shared/api/schema.d.ts` and is not edited by 
 npm run api:generate
 ```
 
-The typed client is `src/shared/api/client.ts`. It uses credentials and the
-generated paths (`/v1/...`) with `VITE_API_URL=/api`.
+`src/shared/api/client.ts` sends credentials, adds `X-XSRF-TOKEN` on state-changing requests,
+redirects protected 401 responses to the portal login, and normalises failures to `ApiError`.
 
-For Sanctum writes, call `ensureCsrfCookie()` before the mutation.
+Environment variables are validated with Zod in `src/shared/lib/env.ts`:
+
+```text
+VITE_API_BASE_URL=/api
+VITE_MAP_STYLE_URL=
+VITE_SANCTUM_URL=/sanctum/csrf-cookie
+```
 
 ## Architecture
 
-Feature-Sliced Design layers:
-
 ```text
-src/app        app shell, providers, router, global styles
-src/pages      route-level screens
-src/widgets    composed page sections
-src/features   user actions and workflows
-src/entities   domain models, API hooks, presentation
-src/shared     API client, config, UI primitives, utilities
+src/app              app shell, providers, error boundary, router
+src/areas/customer   public PWA area (/)
+src/areas/portal     pharmacy portal area (/portal/...)
+src/areas/admin      platform admin area (/admin/...)
+src/shared           ui, api, domain, lib
+src/test             Vitest setup and MSW server
 ```
 
-ESLint enforces imports only downward:
+ESLint boundaries enforce:
 
-```text
-app → pages → widgets → features → entities → shared
-```
+- areas cannot import each other
+- each area can import itself and `shared`
+- `shared` can only import `shared`
+- `app` can compose all areas
 
-Same-layer imports are disallowed, except inside `shared`.
+## Routes
 
-## Authentication routes
-
-- `/login`
-- `/forgot-password`
-- `/reset-password?token=…&email=…`
-- `/two-factor-challenge`
-- `/accept-invite?token=…` (also accepts `/accept-invitation`)
-- `/security/two-factor`
-- `/app` and `/app/organizations/:organizationId/branches/:branchId`
+- `/` customer public search
+- `/portal/login`, `/portal/forgot-password`, `/portal/reset-password`
+- `/portal/two-factor-challenge`, `/portal/security/two-factor`
+- `/portal/accept-invite/:token`
+- `/portal` and `/portal/organizations/:organizationId/branches/:branchId`
 - `/admin`
-- `*` not found
+
+Legacy backend links such as `/reset-password` and `/accept-invite?token=…` redirect to the portal paths.
 
 ## Demo accounts
 
 Owners require TOTP. In the local backend seed, demo owners use the development-only secret
-`JBSWY3DPEHPK3PXP`. Staff accounts can sign in without 2FA and only see their assigned branch.
+`JBSWY3DPEHPK3PXP`. Staff accounts sign in without 2FA and only see their assigned branch.
 
 ## UI components
+
+Shared status components live in `src/shared/ui`:
+
+- `AvailabilityBadge`
+- `FreshnessLabel`
+- `StockStatus`
+- `DisclaimerBanner`
+- `EmptyState`
+- `ErrorState`
+- `DataTable`
 
 Add shadcn components into `src/shared/ui`:
 
 ```bash
-npx shadcn@latest add card input dialog
+npx shadcn@latest add dialog select
 ```
 
 `components.json` already points shadcn at `src/shared/ui`, `src/shared/lib`,

@@ -1,7 +1,9 @@
 import js from '@eslint/js'
 import boundaries from 'eslint-plugin-boundaries'
+import jsxA11y from 'eslint-plugin-jsx-a11y'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
+import prettierConfig from 'eslint-config-prettier/flat'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
@@ -12,25 +14,21 @@ const layerPolicy = {
       from: { element: { type: 'app' } },
       allow: {
         to: {
-          element: { types: ['app', 'pages', 'widgets', 'features', 'entities', 'shared'] },
+          element: { types: ['app', 'customer', 'portal', 'admin', 'shared'] },
         },
       },
     },
     {
-      from: { element: { type: 'pages' } },
-      allow: { to: { element: { types: ['widgets', 'features', 'entities', 'shared'] } } },
+      from: { element: { type: 'customer' } },
+      allow: { to: { element: { types: ['customer', 'shared'] } } },
     },
     {
-      from: { element: { type: 'widgets' } },
-      allow: { to: { element: { types: ['features', 'entities', 'shared'] } } },
+      from: { element: { type: 'portal' } },
+      allow: { to: { element: { types: ['portal', 'shared'] } } },
     },
     {
-      from: { element: { type: 'features' } },
-      allow: { to: { element: { types: ['entities', 'shared'] } } },
-    },
-    {
-      from: { element: { type: 'entities' } },
-      allow: { to: { element: { types: ['shared'] } } },
+      from: { element: { type: 'admin' } },
+      allow: { to: { element: { types: ['admin', 'shared'] } } },
     },
     {
       from: { element: { type: 'shared' } },
@@ -41,10 +39,11 @@ const layerPolicy = {
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'node_modules', 'src/shared/api/schema.d.ts'],
+    ignores: ['dist', 'coverage', 'node_modules', 'src/shared/api/schema.d.ts'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  jsxA11y.flatConfigs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
@@ -59,10 +58,9 @@ export default tseslint.config(
     settings: {
       'boundaries/elements': [
         { type: 'app', pattern: 'src/app/**' },
-        { type: 'pages', pattern: 'src/pages/**' },
-        { type: 'widgets', pattern: 'src/widgets/**' },
-        { type: 'features', pattern: 'src/features/**' },
-        { type: 'entities', pattern: 'src/entities/**' },
+        { type: 'customer', pattern: 'src/areas/customer/**' },
+        { type: 'portal', pattern: 'src/areas/portal/**' },
+        { type: 'admin', pattern: 'src/areas/admin/**' },
         { type: 'shared', pattern: 'src/shared/**' },
       ],
       'boundaries/ignore': ['**/*.d.ts'],
@@ -87,4 +85,11 @@ export default tseslint.config(
       'react-refresh/only-export-components': 'off',
     },
   },
+  {
+    files: ['src/shared/ui/label.tsx'],
+    rules: {
+      'jsx-a11y/label-has-associated-control': 'off',
+    },
+  },
+  prettierConfig,
 )

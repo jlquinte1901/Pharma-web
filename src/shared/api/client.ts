@@ -1,9 +1,10 @@
 import createClient from 'openapi-fetch'
-import { env } from '@/shared/config/env'
+import { env } from '@/shared/lib/env'
+import { routes } from '@/shared/lib/routes'
 import type { paths } from './schema'
 
 export const api = createClient<paths>({
-  baseUrl: env.apiUrl,
+  baseUrl: env.apiBaseUrl,
   credentials: 'include',
   headers: {
     Accept: 'application/json',
@@ -11,6 +12,11 @@ export const api = createClient<paths>({
 })
 
 const authPaths = [
+  '/portal/login',
+  '/portal/forgot-password',
+  '/portal/reset-password',
+  '/portal/accept-invite',
+  '/portal/two-factor-challenge',
   '/login',
   '/forgot-password',
   '/reset-password',
@@ -20,6 +26,25 @@ const authPaths = [
 ]
 
 api.use({
+  onRequest({ request }) {
+    if (typeof document === 'undefined') {
+      return request
+    }
+
+    const method = request.method.toUpperCase()
+
+    if (['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+      return request
+    }
+
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)
+
+    if (match?.[1]) {
+      request.headers.set('X-XSRF-TOKEN', decodeURIComponent(match[1]))
+    }
+
+    return request
+  },
   onResponse({ response }) {
     if (response.status !== 401 || typeof window === 'undefined') {
       return
@@ -30,7 +55,7 @@ api.use({
     }
 
     const redirect = `${window.location.pathname}${window.location.search}`
-    window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`)
+    window.location.assign(`${routes.login}?redirect=${encodeURIComponent(redirect)}`)
   },
 })
 

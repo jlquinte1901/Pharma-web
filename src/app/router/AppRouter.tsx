@@ -1,56 +1,50 @@
-import { Route, Routes } from 'react-router-dom'
-import { RequireGuest, RequirePlatformAdmin, RequireSession, RequireTwoFactor } from '@/app/router/guards'
-import { AcceptInvitationPage } from '@/pages/accept-invitation/AcceptInvitationPage'
-import { AdminDashboardPage } from '@/pages/admin-dashboard/AdminDashboardPage'
-import { ForgotPasswordPage } from '@/pages/forgot-password/ForgotPasswordPage'
-import { LoginPage } from '@/pages/login/LoginPage'
-import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
-import { PublicSearchPage } from '@/pages/public-search/PublicSearchPage'
-import { ResetPasswordPage } from '@/pages/reset-password/ResetPasswordPage'
-import { TwoFactorChallengePage } from '@/pages/two-factor-challenge/TwoFactorChallengePage'
-import { TwoFactorSetupPage } from '@/pages/two-factor-setup/TwoFactorSetupPage'
-import { WorkspaceEntryPage } from '@/pages/tenant-dashboard/WorkspaceEntryPage'
-import { WorkspaceOrganizationPage } from '@/pages/tenant-dashboard/WorkspaceOrganizationPage'
-import { WorkspacePage } from '@/pages/tenant-dashboard/WorkspacePage'
-import { routes } from '@/shared/config/routes'
+import { lazy, Suspense } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { NotFoundPage } from '@/app/pages/NotFoundPage'
+import { routes } from '@/shared/lib/routes'
+
+const CustomerArea = lazy(() => import('@/areas/customer'))
+const PortalArea = lazy(() => import('@/areas/portal'))
+const AdminArea = lazy(() => import('@/areas/admin'))
+
+function AreaLoading() {
+  return (
+    <main className="flex min-h-svh items-center justify-center bg-background">
+      <p className="text-sm text-muted-foreground">Loading…</p>
+    </main>
+  )
+}
+
+function LegacyRedirect({ to }: { to: string }) {
+  const location = useLocation()
+
+  return <Navigate to={{ pathname: to, search: location.search }} replace />
+}
 
 export function AppRouter() {
   return (
-    <Routes>
-      <Route path={routes.home} element={<PublicSearchPage />} />
-      <Route path={routes.acceptInvitation} element={<AcceptInvitationPage />} />
-      <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+    <Suspense fallback={<AreaLoading />}>
+      <Routes>
+        <Route path="/" element={<CustomerArea />} />
+        <Route path="/portal/*" element={<PortalArea />} />
+        <Route path="/admin/*" element={<AdminArea />} />
 
-      <Route element={<RequireGuest />}>
-        <Route path={routes.login} element={<LoginPage />} />
-        <Route path={routes.forgotPassword} element={<ForgotPasswordPage />} />
-        <Route path={routes.resetPassword} element={<ResetPasswordPage />} />
-        <Route path={routes.twoFactorChallenge} element={<TwoFactorChallengePage />} />
-      </Route>
+        <Route path="/login" element={<LegacyRedirect to={routes.login} />} />
+        <Route path="/forgot-password" element={<LegacyRedirect to={routes.forgotPassword} />} />
+        <Route path="/reset-password" element={<LegacyRedirect to={routes.resetPassword} />} />
+        <Route
+          path="/two-factor-challenge"
+          element={<LegacyRedirect to={routes.twoFactorChallenge} />}
+        />
+        <Route path="/security/two-factor" element={<LegacyRedirect to={routes.security} />} />
+        <Route path="/accept-invite" element={<LegacyRedirect to={routes.acceptInvitation} />} />
+        <Route
+          path="/accept-invitation"
+          element={<LegacyRedirect to={routes.acceptInvitation} />}
+        />
 
-      <Route element={<RequireSession />}>
-        <Route path={routes.security} element={<TwoFactorSetupPage />} />
-      </Route>
-
-      <Route element={<RequireSession />}>
-        <Route element={<RequireTwoFactor />}>
-          <Route path={routes.tenant} element={<WorkspaceEntryPage />} />
-          <Route
-            path={`${routes.tenant}/organizations/:organizationId`}
-            element={<WorkspaceOrganizationPage />}
-          />
-          <Route
-            path={`${routes.tenant}/organizations/:organizationId/branches/:branchId`}
-            element={<WorkspacePage />}
-          />
-
-          <Route element={<RequirePlatformAdmin />}>
-            <Route path={routes.admin} element={<AdminDashboardPage />} />
-          </Route>
-        </Route>
-      </Route>
-
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   )
 }
