@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   BarChart3,
+  Building2,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -14,7 +15,8 @@ import {
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLogout } from '@/shared/domain/session/api/authMutations'
 import { useMe } from '@/shared/domain/session/api/sessionQueries'
-import type { Branch, Membership, Me } from '@/shared/domain/session/model/types'
+import type { Membership, Me } from '@/shared/domain/session/model/types'
+import type { Branch } from '@/areas/portal/model/branch/types'
 import { useBranches } from '@/areas/portal/api/useBranches'
 import { visibleBranchesFor } from '@/areas/portal/model/workspace/visibleBranches'
 import { organizationPath, routes, workspacePath } from '@/shared/lib/routes'
@@ -26,14 +28,27 @@ type NavItem = {
   icon: LucideIcon
   permission?: string
   soon?: boolean
+  section: 'dashboard' | 'inventory' | 'branches' | 'imports' | 'staff' | 'reports'
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', icon: LayoutDashboard },
-  { label: 'Inventory', icon: Package, permission: 'inventory.view', soon: true },
-  { label: 'Imports', icon: Upload, permission: 'inventory.import', soon: true },
-  { label: 'Staff', icon: Users, permission: 'staff.manage', soon: true },
-  { label: 'Reports', icon: BarChart3, permission: 'reports.view', soon: true },
+  { label: 'Dashboard', icon: LayoutDashboard, section: 'dashboard' },
+  { label: 'Inventory', icon: Package, permission: 'inventory.view', section: 'inventory' },
+  {
+    label: 'Branches',
+    icon: Building2,
+    permission: 'organization.manage',
+    section: 'branches',
+  },
+  {
+    label: 'Imports',
+    icon: Upload,
+    permission: 'inventory.import',
+    soon: true,
+    section: 'imports',
+  },
+  { label: 'Staff', icon: Users, permission: 'staff.manage', soon: true, section: 'staff' },
+  { label: 'Reports', icon: BarChart3, permission: 'reports.view', soon: true, section: 'reports' },
 ]
 
 function canUse(membership: Membership, permission?: string): boolean {
@@ -62,7 +77,47 @@ function SidebarContent({
   const navigate = useNavigate()
   const location = useLocation()
   const logout = useLogout()
-  const dashboardPath = workspacePath(activeOrganizationId, activeBranchId)
+  const branchesBase = `${organizationPath(activeOrganizationId)}/branches`
+  const dashboardPath = activeBranchId
+    ? workspacePath(activeOrganizationId, activeBranchId)
+    : organizationPath(activeOrganizationId)
+  const inventoryPath = activeBranchId ? `${dashboardPath}/inventory` : null
+
+  function targetFor(section: NavItem['section']): string | null {
+    if (section === 'dashboard') {
+      return dashboardPath
+    }
+
+    if (section === 'inventory') {
+      return inventoryPath
+    }
+
+    if (section === 'branches') {
+      return branchesBase
+    }
+
+    return null
+  }
+
+  function isActive(section: NavItem['section']): boolean {
+    if (section === 'dashboard') {
+      return location.pathname === dashboardPath
+    }
+
+    if (section === 'inventory') {
+      return inventoryPath !== null && location.pathname.startsWith(inventoryPath)
+    }
+
+    if (section === 'branches') {
+      return (
+        location.pathname === branchesBase ||
+        location.pathname === `${branchesBase}/new` ||
+        /\/branches\/[^/]+\/edit$/.test(location.pathname)
+      )
+    }
+
+    return false
+  }
 
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto p-4">
@@ -98,11 +153,13 @@ function SidebarContent({
           aria-label="Branch"
           className="h-9 w-full rounded-md border bg-background px-2 text-sm"
           value={activeBranchId}
+          disabled={branches.length === 0}
           onChange={(event) => {
             onNavigate?.()
             navigate(workspacePath(activeOrganizationId, event.target.value))
           }}
         >
+          {branches.length === 0 ? <option value="">No branches yet</option> : null}
           {branches.map((branch) => (
             <option key={branch.id} value={branch.id}>
               {branch.name}
@@ -114,9 +171,10 @@ function SidebarContent({
       <nav aria-label="Portal navigation" className="flex-1 space-y-1">
         {NAV_ITEMS.filter((item) => canUse(membership, item.permission)).map((item) => {
           const Icon = item.icon
-          const active = location.pathname === dashboardPath
+          const target = targetFor(item.section)
+          const active = isActive(item.section)
 
-          if (item.soon) {
+          if (item.soon || target === null) {
             return (
               <div
                 key={item.label}
@@ -125,9 +183,11 @@ function SidebarContent({
               >
                 <Icon aria-hidden="true" className="size-4" />
                 <span>{item.label}</span>
-                <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">
-                  Soon
-                </span>
+                {item.soon ? (
+                  <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">
+                    Soon
+                  </span>
+                ) : null}
               </div>
             )
           }
@@ -135,7 +195,7 @@ function SidebarContent({
           return (
             <Link
               key={item.label}
-              to={dashboardPath}
+              to={target}
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
               className={cn(
@@ -244,11 +304,8 @@ export function PortalLayout() {
   }
 
   const visibleBranches = visibleBranchesFor(me.data, organizationId, branches.data)
-  const activeBranch = visibleBranches.find((branch) => branch.id === branchId)
-
-  if (!activeBranch) {
-    return null
-  }
+  const activeBranch = visibleBranches.find((branch) => branch.id === branchId) ?? null
+  const resolvedBranchId = activeBranch?.id ?? ''
 
   return (
     <div className="min-h-svh bg-muted/20">
@@ -258,7 +315,7 @@ export function PortalLayout() {
           membership={membership}
           branches={visibleBranches}
           activeOrganizationId={organizationId}
-          activeBranchId={branchId}
+          activeBranchId={resolvedBranchId}
         />
       </aside>
 
@@ -286,7 +343,7 @@ export function PortalLayout() {
               membership={membership}
               branches={visibleBranches}
               activeOrganizationId={organizationId}
-              activeBranchId={branchId}
+              activeBranchId={resolvedBranchId}
               onNavigate={() => setMobileOpen(false)}
             />
           </aside>
@@ -305,9 +362,13 @@ export function PortalLayout() {
             <Menu aria-hidden="true" />
           </Button>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{activeBranch.name}</p>
+            <p className="truncate text-sm font-semibold">
+              {activeBranch?.name ?? membership.organization.name}
+            </p>
             <p className="truncate text-xs text-muted-foreground">
-              {activeBranch.address.city_municipality}, {activeBranch.address.province}
+              {activeBranch
+                ? `${activeBranch.address.city_municipality}, ${activeBranch.address.province}`
+                : 'Add a branch to start inventory'}
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">

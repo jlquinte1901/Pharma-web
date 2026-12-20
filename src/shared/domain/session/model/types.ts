@@ -28,24 +28,6 @@ export type Me = {
   memberships: Membership[]
 }
 
-export type Branch = {
-  id: string
-  organization_id: string
-  name: string
-  status: OrganizationStatus
-  address: {
-    line_1: string
-    line_2: string | null
-    barangay: string | null
-    city_municipality: string
-    province: string
-    postal_code: string | null
-    country: string
-  }
-  phone: string | null
-  verification_status: 'declared' | 'verified'
-}
-
 export function requiresTwoFactor(me: Me): boolean {
   return me.is_platform_admin || me.memberships.some((membership) => membership.role === 'owner')
 }

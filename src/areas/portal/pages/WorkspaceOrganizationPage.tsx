@@ -37,6 +37,10 @@ export function WorkspaceOrganizationPage() {
 
   const visibleBranches = visibleBranchesFor(me.data, organizationId, branches.data)
 
+  if (visibleBranches.length === 0 && membership.role === 'owner') {
+    return <Navigate to={`/portal/onboarding?organization=${organizationId}`} replace />
+  }
+
   if (visibleBranches.length === 0) {
     return (
       <main className="mx-auto max-w-xl p-8">

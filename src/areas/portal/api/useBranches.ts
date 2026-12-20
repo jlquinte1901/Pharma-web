@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/api/client'
 import { toApiError } from '@/shared/api/errors'
 import { queryKeys } from '@/shared/api/queryKeys'
-import type { Branch } from '@/shared/domain/session/model/types'
+import type { Branch } from '@/areas/portal/model/branch/types'
 
 export function useBranches(organizationId: string | undefined) {
   return useQuery({
