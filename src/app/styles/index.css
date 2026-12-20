@@ -144,3 +144,51 @@
     @apply font-sans;
   }
 }
+
+/* Customer search map markers (MapLibre creates these outside React). */
+.ps-map-marker {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 35%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.ps-map-marker[data-availability='in_stock'],
+.ps-map-marker[data-availability='low'] {
+  background-color: #0f766e;
+}
+
+.ps-map-marker[data-availability='unknown'] {
+  background-color: #475569;
+}
+
+.ps-map-marker[data-availability='out_of_stock'] {
+  background-color: #be123c;
+}
+
+.ps-map-marker[data-availability='not_listed'] {
+  background-color: #6b7280;
+}
+
+.ps-map-marker.is-selected {
+  transform: scale(1.3);
+  box-shadow:
+    0 0 0 3px rgb(20 184 166 / 45%),
+    0 1px 6px rgb(15 23 42 / 45%);
+  z-index: 5;
+}
+
+.ps-map-marker:focus-visible {
+  outline: 3px solid rgb(20 184 166 / 70%);
+  outline-offset: 2px;
+}

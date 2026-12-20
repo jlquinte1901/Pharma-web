@@ -25,6 +25,15 @@ const authPaths = [
   '/two-factor-challenge',
 ]
 
+function isProtectedArea(pathname: string): boolean {
+  return (
+    pathname === routes.portal ||
+    pathname.startsWith(`${routes.portal}/`) ||
+    pathname === routes.admin ||
+    pathname.startsWith(`${routes.admin}/`)
+  )
+}
+
 api.use({
   onRequest({ request }) {
     if (typeof document === 'undefined') {
@@ -51,6 +60,12 @@ api.use({
     }
 
     if (window.location.pathname.startsWith(routes.forbidden)) {
+      return
+    }
+
+    // Public customer pages are anonymous: a failed session or permission check
+    // must never pull a customer into the pharmacy portal login flow.
+    if (!isProtectedArea(window.location.pathname)) {
       return
     }
 

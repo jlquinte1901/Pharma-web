@@ -26,7 +26,7 @@ export function AppRouter() {
   return (
     <Suspense fallback={<AreaLoading />}>
       <Routes>
-        <Route path="/" element={<CustomerArea />} />
+        <Route path="/*" element={<CustomerArea />} />
         <Route path={routes.forbidden} element={<ForbiddenPage />} />
         <Route path="/portal/*" element={<PortalArea />} />
         <Route path="/admin/*" element={<AdminArea />} />

@@ -1,6 +1,10 @@
 export const queryKeys = {
   me: ['me'] as const,
   publicConfig: ['public-config'] as const,
+  publicSearch: (params: unknown) => ['public-search', params] as const,
+  publicBranch: (branchId: string, medicineId: string | null) =>
+    ['public-branch', branchId, medicineId] as const,
+  medicineSuggestions: (query: string) => ['public-medicine-suggestions', query] as const,
   recoveryCodes: ['auth', 'recovery-codes'] as const,
   organizations: ['organizations'] as const,
   organization: (organizationId: string) => ['organizations', organizationId] as const,

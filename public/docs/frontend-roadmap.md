@@ -15,13 +15,15 @@ Work one phase at a time. Do not start a phase until the previous exit criteria 
 | F0 | Project foundation | M | ☑ |
 | F1 | Portal authentication | M | ☑ |
 | F2 | Portal basics (branch, items, publishing) | L | ☑ |
-| F3 | Customer search (**demo milestone**) | L | ☐ |
+| F3 | Customer search (**demo milestone**) | L | ◐ |
 | F4 | Daily stock workflow | M | ☐ |
 | F5 | Import wizard | XL | ☐ |
 | F6 | Staff, reports, audit | M | ☐ |
 | F7 | Admin area | M | ☐ |
 | F8 | PWA hardening | M | ☐ |
 | F9 | Pilot readiness | M | ☐ |
+
+Status key: `☑` done · `◐` implemented, awaiting manual demo/test · `☐` not started.
 
 ## Global rules (every phase)
 
@@ -131,16 +133,16 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Prerequisites:** F2 data or the backend demo seed; decision on how prescription-only medicines display.
 
 **Tasks**
-- [ ] Home: search-first screen.
-- [ ] Autocomplete (debounced 250 ms, cancel in-flight requests) with strength and form chips.
-- [ ] Search state in the URL (`?q=&strength=&form=&radius=&area=`); no coordinates in the URL.
-- [ ] Location: "Use my location" **only on tap**, with denied/timeout fallback; manual area via the geocode proxy; radius chips 2 / 5 / 10 km / wider. Coordinates held in memory only.
-- [ ] Results grouped by `rank_tier` with headers; the client never re-ranks.
-- [ ] Result card: name, distance, medicine/brand/strength/form, availability + freshness + relative time, price if present, open-now.
-- [ ] List/Map toggle (map lazy-loaded; list works without it); marker ↔ card sync; "Search this area" button.
-- [ ] "Results as of {generated_at}" caption with refresh.
-- [ ] Pharmacy detail: address, hours, declared-location note, listing, Directions and Call buttons.
-- [ ] Disclaimer on results and detail; loading skeletons, empty (suggest widening radius), error, rate-limit states.
+- [x] Home: search-first screen.
+- [x] Autocomplete (debounced 250 ms, cancel in-flight requests) with strength and form chips.
+- [x] Search state in the URL (`?q=&strength=&form=&radius=&area=`); no coordinates in the URL.
+- [x] Location: "Use my location" **only on tap**, with denied/timeout fallback; manual area via the geocode proxy; radius chips 2 / 5 / 10 km / wider. Coordinates held in memory only.
+- [x] Results grouped by `rank_tier` with headers; the client never re-ranks.
+- [x] Result card: name, distance, medicine/brand/strength/form, availability + freshness + relative time, price if present, open-now.
+- [x] List/Map toggle (map lazy-loaded; list works without it); marker ↔ card sync; "Search this area" button.
+- [x] "Results as of {generated_at}" caption with refresh.
+- [x] Pharmacy detail: address, hours, declared-location note, listing, Directions and Call buttons.
+- [x] Disclaimer on results and detail; loading skeletons, empty (suggest widening radius), error, rate-limit states.
 
 **Exit criteria**
 - The whole story works with seeded data, on a 360 px screen.
