@@ -41,5 +41,10 @@ export function WorkspaceEntryPage() {
     )
   }
 
-  return <Navigate to={organizationPath(me.data.memberships[0].organization.id)} replace />
+  return (
+    <Navigate
+      to={`${organizationPath(me.data.memberships[0].organization.id)}/dashboard`}
+      replace
+    />
+  )
 }

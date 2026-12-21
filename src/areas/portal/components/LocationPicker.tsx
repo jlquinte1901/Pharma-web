@@ -24,7 +24,7 @@ type LocationPickerProps = {
   disabled?: boolean
 }
 
-const DEFAULT_CENTER: [number, number] = [124.6472, 8.4851]
+const DEFAULT_CENTER: [number, number] = [125.5406, 8.9475]
 
 export function LocationPicker({
   value,
@@ -231,7 +231,7 @@ export function LocationPicker({
           <Label htmlFor="location-address-search">Search address</Label>
           <Input
             id="location-address-search"
-            placeholder="e.g. Divisoria, Cagayan de Oro"
+            placeholder="e.g. Poblacion, Butuan City"
             value={addressQuery}
             disabled={disabled || geocode.isPending}
             onChange={(event) => setAddressQuery(event.target.value)}

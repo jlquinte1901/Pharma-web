@@ -3,9 +3,23 @@ import { api, ensureCsrfCookie } from '@/shared/api/client'
 import { toApiError } from '@/shared/api/errors'
 import { queryKeys } from '@/shared/api/queryKeys'
 import type { InventoryItem, InventoryItemPayload } from '@/areas/portal/model/inventory/types'
+import type {
+  StockAdjustmentPayload,
+  StockAdjustmentResult,
+} from '@/areas/portal/model/inventory/stock'
 
 function inventoryListKey(organizationId: string, branchId: string) {
-  return ['organizations', organizationId, 'branches', branchId, 'inventory'] as const
+  return queryKeys.inventoryPrefix(organizationId, branchId)
+}
+
+function applyAdjustmentResultToCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  organizationId: string,
+  branchId: string,
+  itemId: string,
+  result: StockAdjustmentResult,
+) {
+  queryClient.setQueryData(queryKeys.inventoryItem(organizationId, branchId, itemId), result.item)
 }
 
 function priceToNumber(value: string | null | undefined): number | null | undefined {
@@ -158,6 +172,79 @@ export function useBulkPublish(organizationId: string, branchId: string) {
       return data.data as unknown as InventoryItem[]
     },
     onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: inventoryListKey(organizationId, branchId),
+      })
+    },
+  })
+}
+
+export function useAdjustStock(organizationId: string, branchId: string, itemId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({
+      payload,
+      idempotencyKey,
+    }: {
+      payload: StockAdjustmentPayload
+      idempotencyKey: string
+    }): Promise<StockAdjustmentResult> => {
+      await ensureCsrfCookie()
+      const { data, error, response } = await api.POST(
+        '/v1/tenant/organizations/{organization}/branches/{branch}/inventory/{item}/adjustments',
+        {
+          params: {
+            path: { organization: organizationId, branch: branchId, item: itemId },
+          },
+          body: payload,
+          headers: { 'Idempotency-Key': idempotencyKey },
+        },
+      )
+
+      if (error || !data) {
+        throw toApiError(error, response)
+      }
+
+      return data.data as unknown as StockAdjustmentResult
+    },
+    onSuccess: async (result) => {
+      applyAdjustmentResultToCache(queryClient, organizationId, branchId, itemId, result)
+
+      // Server-confirmed only: no optimistic quantity update. Invalidating the
+      // branch inventory prefix refreshes lists, needs-update buckets, item
+      // movements, and the item detail query from the API.
+      await queryClient.invalidateQueries({
+        queryKey: inventoryListKey(organizationId, branchId),
+      })
+    },
+  })
+}
+
+export function useConfirmStock(organizationId: string, branchId: string, itemId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (): Promise<StockAdjustmentResult> => {
+      await ensureCsrfCookie()
+      const { data, error, response } = await api.POST(
+        '/v1/tenant/organizations/{organization}/branches/{branch}/inventory/{item}/confirm-stock',
+        {
+          params: {
+            path: { organization: organizationId, branch: branchId, item: itemId },
+          },
+        },
+      )
+
+      if (error || !data) {
+        throw toApiError(error, response)
+      }
+
+      return data.data as unknown as StockAdjustmentResult
+    },
+    onSuccess: async (result) => {
+      applyAdjustmentResultToCache(queryClient, organizationId, branchId, itemId, result)
+
       await queryClient.invalidateQueries({
         queryKey: inventoryListKey(organizationId, branchId),
       })

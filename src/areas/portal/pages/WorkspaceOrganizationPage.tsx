@@ -2,7 +2,7 @@ import { Navigate, useParams } from 'react-router-dom'
 import { useMe } from '@/shared/domain/session/api/sessionQueries'
 import { useBranches } from '@/areas/portal/api/useBranches'
 import { visibleBranchesFor } from '@/areas/portal/model/workspace/visibleBranches'
-import { routes, workspacePath } from '@/shared/lib/routes'
+import { organizationPath, routes } from '@/shared/lib/routes'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 
@@ -61,5 +61,5 @@ export function WorkspaceOrganizationPage() {
     )
   }
 
-  return <Navigate to={workspacePath(organizationId, visibleBranches[0].id)} replace />
+  return <Navigate to={`${organizationPath(organizationId)}/dashboard`} replace />
 }

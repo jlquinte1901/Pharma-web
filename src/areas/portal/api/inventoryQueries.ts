@@ -9,6 +9,51 @@ import type {
   InventoryListQuery,
   MedicineMatchCandidate,
 } from '@/areas/portal/model/inventory/types'
+import type { StockMovement } from '@/areas/portal/model/inventory/stock'
+
+export async function fetchInventoryList(
+  organizationId: string,
+  branchId: string,
+  params: InventoryListQuery,
+): Promise<Paginated<InventoryItem>> {
+  const { data, error, response } = await api.GET(
+    '/v1/tenant/organizations/{organization}/branches/{branch}/inventory',
+    {
+      params: {
+        path: { organization: organizationId, branch: branchId },
+        query: {
+          search: params.search || undefined,
+          match_status: params.match_status,
+          low_stock:
+            params.low_stock === undefined ? undefined : params.low_stock ? 'true' : 'false',
+          published:
+            params.published === undefined ? undefined : params.published ? 'true' : 'false',
+          freshness: params.freshness,
+          sort: params.sort,
+          page: params.page,
+          per_page: params.per_page,
+        },
+      },
+    },
+  )
+
+  if (error || !data) {
+    throw toApiError(error, response)
+  }
+
+  return data as unknown as Paginated<InventoryItem>
+}
+
+export function inventoryListQuery(
+  organizationId: string,
+  branchId: string,
+  params: InventoryListQuery,
+) {
+  return {
+    queryKey: queryKeys.inventoryList(organizationId, branchId, params),
+    queryFn: () => fetchInventoryList(organizationId, branchId, params),
+  }
+}
 
 export function useInventoryList(
   organizationId: string,
@@ -16,35 +61,7 @@ export function useInventoryList(
   params: InventoryListQuery,
 ) {
   return useQuery({
-    queryKey: queryKeys.inventoryList(organizationId, branchId, params),
-    queryFn: async (): Promise<Paginated<InventoryItem>> => {
-      const { data, error, response } = await api.GET(
-        '/v1/tenant/organizations/{organization}/branches/{branch}/inventory',
-        {
-          params: {
-            path: { organization: organizationId, branch: branchId },
-            query: {
-              search: params.search || undefined,
-              match_status: params.match_status,
-              low_stock:
-                params.low_stock === undefined ? undefined : params.low_stock ? 'true' : 'false',
-              published:
-                params.published === undefined ? undefined : params.published ? 'true' : 'false',
-              freshness: params.freshness,
-              sort: params.sort,
-              page: params.page,
-              per_page: params.per_page,
-            },
-          },
-        },
-      )
-
-      if (error || !data) {
-        throw toApiError(error, response)
-      }
-
-      return data as unknown as Paginated<InventoryItem>
-    },
+    ...inventoryListQuery(organizationId, branchId, params),
     placeholderData: (previous) => previous,
   })
 }
@@ -76,6 +93,37 @@ export function useInventoryItem(
       }
 
       return data.data as unknown as InventoryItem
+    },
+  })
+}
+
+export function useInventoryMovements(
+  organizationId: string,
+  branchId: string,
+  itemId: string,
+  params: { page?: number; per_page?: number } = {},
+) {
+  const normalized = { page: params.page ?? 1, per_page: params.per_page ?? 100 }
+
+  return useQuery({
+    queryKey: queryKeys.inventoryMovements(organizationId, branchId, itemId, normalized),
+    enabled: Boolean(organizationId && branchId && itemId),
+    queryFn: async (): Promise<Paginated<StockMovement>> => {
+      const { data, error, response } = await api.GET(
+        '/v1/tenant/organizations/{organization}/branches/{branch}/inventory/{item}/movements',
+        {
+          params: {
+            path: { organization: organizationId, branch: branchId, item: itemId },
+            query: normalized,
+          },
+        },
+      )
+
+      if (error || !data) {
+        throw toApiError(error, response)
+      }
+
+      return data as unknown as Paginated<StockMovement>
     },
   })
 }

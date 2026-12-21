@@ -73,6 +73,7 @@ export function LocationControls({
   const [manualLat, setManualLat] = useState('')
   const [manualLng, setManualLng] = useState('')
   const [manualError, setManualError] = useState<string | null>(null)
+  const [manualOpen, setManualOpen] = useState(false)
   const locationLabel = activeLocationLabel(point, area)
 
   async function locateMe() {
@@ -88,6 +89,8 @@ export function LocationControls({
           ? deviceLocationErrorMessage(caught.code)
           : deviceLocationErrorMessage('unavailable'),
       )
+      // Open the manual coordinates fallback so the user is never stuck.
+      setManualOpen(true)
     } finally {
       setLocating(false)
     }
@@ -221,7 +224,7 @@ export function LocationControls({
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             id="customer-area-search"
-            placeholder="e.g. Cagayan de Oro"
+            placeholder="e.g. Poblacion, Butuan City"
             value={areaQuery}
             onChange={(event) => {
               setAreaQuery(event.target.value)
@@ -262,7 +265,11 @@ export function LocationControls({
         ) : null}
       </form>
 
-      <details className="rounded-lg border border-dashed bg-muted/20 p-3">
+      <details
+        open={manualOpen}
+        onToggle={(event) => setManualOpen(event.currentTarget.open)}
+        className="rounded-lg border border-dashed bg-muted/20 p-3"
+      >
         <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
           Enter coordinates manually (no map or area search needed)
         </summary>
@@ -275,7 +282,7 @@ export function LocationControls({
               <Input
                 id="customer-manual-lat"
                 inputMode="decimal"
-                placeholder="8.4851"
+                placeholder="8.9475"
                 value={manualLat}
                 onChange={(event) => {
                   setManualLat(event.target.value)
@@ -290,7 +297,7 @@ export function LocationControls({
               <Input
                 id="customer-manual-lng"
                 inputMode="decimal"
-                placeholder="124.6472"
+                placeholder="125.5406"
                 value={manualLng}
                 onChange={(event) => {
                   setManualLng(event.target.value)

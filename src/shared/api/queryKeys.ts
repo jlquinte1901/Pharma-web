@@ -11,10 +11,23 @@ export const queryKeys = {
   branches: (organizationId: string) => ['organizations', organizationId, 'branches'] as const,
   branch: (organizationId: string, branchId: string) =>
     ['organizations', organizationId, 'branches', branchId] as const,
+  inventoryPrefix: (organizationId: string, branchId: string) =>
+    ['organizations', organizationId, 'branches', branchId, 'inventory'] as const,
   inventoryList: (organizationId: string, branchId: string, params: unknown) =>
     ['organizations', organizationId, 'branches', branchId, 'inventory', params] as const,
   inventoryItem: (organizationId: string, branchId: string, itemId: string) =>
     ['organizations', organizationId, 'branches', branchId, 'inventory', itemId] as const,
+  inventoryMovements: (organizationId: string, branchId: string, itemId: string, params: unknown) =>
+    [
+      'organizations',
+      organizationId,
+      'branches',
+      branchId,
+      'inventory',
+      itemId,
+      'movements',
+      params,
+    ] as const,
   matchCandidates: (organizationId: string, branchId: string, itemId: string, q: string) =>
     [
       'organizations',
