@@ -16,7 +16,7 @@ Work one phase at a time. Do not start a phase until the previous exit criteria 
 | F1 | Portal authentication | M | ☑ |
 | F2 | Portal basics (branch, items, publishing) | L | ☑ |
 | F3 | Customer search (**demo milestone**) | L | ◐ |
-| F4 | Daily stock workflow | M | ☐ |
+| F4 | Daily stock workflow | M | ◐ |
 | F5 | Import wizard | XL | ☐ |
 | F6 | Staff, reports, audit | M | ☐ |
 | F7 | Admin area | M | ☐ |
@@ -159,13 +159,13 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Features:** PP-06, PP-07, PP-15
 
 **Tasks**
-- [ ] Adjust stock dialog: type, delta or set-quantity, reason, result preview, negative blocked.
-- [ ] `Idempotency-Key` generated once per user intent; double-submit prevented.
-- [ ] One-tap "Confirm still accurate" on rows and lists.
-- [ ] "Needs update" dashboard (home of the portal): stale items sorted by staleness, mobile-friendly.
-- [ ] Movement history per item (read-only, filterable).
-- [ ] Low-stock indicators; precise cache invalidation after mutations.
-- [ ] No optimistic update for stock quantity (wait for the server).
+- [x] Adjust stock dialog: type, delta or set-quantity, reason, result preview, negative blocked.
+- [x] `Idempotency-Key` generated once per user intent; double-submit prevented.
+- [x] One-tap "Confirm still accurate" on rows and lists.
+- [x] "Needs update" dashboard (home of the portal): stale items sorted by staleness, mobile-friendly.
+- [x] Movement history per item (read-only, filterable).
+- [x] Low-stock indicators; precise cache invalidation after mutations.
+- [x] No optimistic update for stock quantity (wait for the server).
 
 **Exit criteria**
 - A stock update resets freshness and the customer view reflects it.

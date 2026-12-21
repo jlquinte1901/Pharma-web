@@ -3,7 +3,11 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useInventoryList } from '@/areas/portal/api/inventoryQueries'
 import { useBulkPublish } from '@/areas/portal/api/inventoryMutations'
+import { ConfirmStockButton } from '@/areas/portal/components/ConfirmStockButton'
+import { LowStockBadge } from '@/areas/portal/components/LowStockBadge'
+import { StockAdjustmentDialog } from '@/areas/portal/components/StockAdjustmentDialog'
 import { isPublishable } from '@/areas/portal/model/inventory/matching'
+import { isLowStock } from '@/areas/portal/model/inventory/stock'
 import type { InventoryItem, InventoryListQuery } from '@/areas/portal/model/inventory/types'
 import { useMe } from '@/shared/domain/session/api/sessionQueries'
 import { apiErrorMessage, toApiError } from '@/shared/api/errors'
@@ -32,6 +36,7 @@ export function InventoryListPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [adjustItem, setAdjustItem] = useState<InventoryItem | null>(null)
   const me = useMe()
   const bulk = useBulkPublish(organizationId, branchId)
   const membership = me.data?.memberships.find((item) => item.organization.id === organizationId)
@@ -213,6 +218,11 @@ export function InventoryListPage() {
           <p className="text-xs text-muted-foreground capitalize">
             {(item.availability ?? 'not listed').replace('_', ' ')}
           </p>
+          {isLowStock(item) ? (
+            <div className="mt-1">
+              <LowStockBadge />
+            </div>
+          ) : null}
         </div>
       ),
     },
@@ -249,6 +259,25 @@ export function InventoryListPage() {
           >
             Edit / Match
           </Link>
+          <ConfirmStockButton
+            organizationId={organizationId}
+            branchId={branchId}
+            itemId={item.id}
+            itemName={item.local_name}
+            onConfirmed={() => {
+              setActionError(null)
+              setNotice(`Confirmed ${item.local_name}. Freshness reset.`)
+            }}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`Adjust stock: ${item.local_name}`}
+            onClick={() => setAdjustItem(item)}
+          >
+            Adjust stock
+          </Button>
           {canPublish ? (
             <Button
               type="button"
@@ -468,6 +497,25 @@ export function InventoryListPage() {
           </div>
         </>
       )}
+
+      <StockAdjustmentDialog
+        organizationId={organizationId}
+        branchId={branchId}
+        item={adjustItem}
+        open={adjustItem !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setAdjustItem(null)
+          }
+        }}
+        onAdjusted={(result) => {
+          setActionError(null)
+          setNotice(
+            `Stock for ${result.item.local_name} updated to ${result.item.quantity} ${result.item.unit}. Freshness reset.`,
+          )
+          setAdjustItem(null)
+        }}
+      />
     </div>
   )
 }

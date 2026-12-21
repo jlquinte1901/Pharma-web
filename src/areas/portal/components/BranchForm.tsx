@@ -78,9 +78,9 @@ export function BranchForm({
       address_line_1: initial?.address.line_1 ?? '',
       address_line_2: initial?.address.line_2 ?? '',
       barangay: initial?.address.barangay ?? '',
-      city_municipality: initial?.address.city_municipality ?? 'Cagayan de Oro',
-      province: initial?.address.province ?? 'Misamis Oriental',
-      postal_code: initial?.address.postal_code ?? '',
+      city_municipality: initial?.address.city_municipality ?? 'Butuan City',
+      province: initial?.address.province ?? 'Agusan del Norte',
+      postal_code: initial?.address.postal_code ?? '8600',
       phone: initial?.phone ?? '',
     },
   })

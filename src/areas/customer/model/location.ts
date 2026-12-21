@@ -88,11 +88,11 @@ export function deviceLocationErrorMessage(code: DeviceLocationErrorCode): strin
     case 'unsupported':
       return 'This browser cannot share your location. Search by area or enter coordinates instead.'
     case 'denied':
-      return 'Location permission was denied. Search by area or enter coordinates instead.'
+      return 'Location permission was denied by the browser. Click the icon left of the address bar, set Location to Allow, then try again — or enter coordinates below.'
     case 'timeout':
-      return 'We could not get your location in time. Try again, search by area, or enter coordinates.'
+      return 'Your browser took too long to get a location. Make sure the browser site permission is Allow and Windows location is on, then try again — or enter coordinates below.'
     case 'unavailable':
-      return 'Your device could not provide a location. Search by area or enter coordinates instead.'
+      return 'Your browser could not determine a location (this needs Wi-Fi positioning or GPS). Enter coordinates below to search near an area.'
   }
 }
 
@@ -119,7 +119,7 @@ export function requestDeviceLocation(): Promise<{ lat: number; lng: number }> {
 
     const safetyTimer = window.setTimeout(() => {
       finish(() => reject(new DeviceLocationError('timeout')))
-    }, 11_000)
+    }, 22_000)
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -140,7 +140,7 @@ export function requestDeviceLocation(): Promise<{ lat: number; lng: number }> {
 
         finish(() => reject(new DeviceLocationError(code)))
       },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
+      { enableHighAccuracy: false, timeout: 20_000, maximumAge: 60_000 },
     )
   })
 }

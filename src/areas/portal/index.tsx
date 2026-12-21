@@ -15,6 +15,7 @@ import { InventoryCreatePage } from '@/areas/portal/pages/InventoryCreatePage'
 import { InventoryEditPage } from '@/areas/portal/pages/InventoryEditPage'
 import { InventoryListPage } from '@/areas/portal/pages/InventoryListPage'
 import { LoginPage } from '@/areas/portal/pages/LoginPage'
+import { NeedsUpdateDashboardPage } from '@/areas/portal/pages/NeedsUpdateDashboardPage'
 import { OnboardingWizardPage } from '@/areas/portal/pages/OnboardingWizardPage'
 import { ResetPasswordPage } from '@/areas/portal/pages/ResetPasswordPage'
 import { TwoFactorChallengePage } from '@/areas/portal/pages/TwoFactorChallengePage'
@@ -46,6 +47,10 @@ export default function PortalArea() {
 
           <Route element={<RequireOrgMembership />}>
             <Route element={<PortalLayout />}>
+              <Route
+                path="organizations/:organizationId/dashboard"
+                element={<NeedsUpdateDashboardPage />}
+              />
               <Route path="organizations/:organizationId/branches" element={<BranchesPage />} />
               <Route
                 path="organizations/:organizationId/branches/new"

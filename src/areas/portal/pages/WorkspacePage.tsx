@@ -1,9 +1,12 @@
-import { Navigate, useParams } from 'react-router-dom'
-import { useMe } from '@/shared/domain/session/api/sessionQueries'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { Plus } from 'lucide-react'
 import { useBranches } from '@/areas/portal/api/useBranches'
+import { NeedsUpdatePanel } from '@/areas/portal/components/NeedsUpdatePanel'
 import { visibleBranchesFor } from '@/areas/portal/model/workspace/visibleBranches'
-import { organizationPath } from '@/shared/lib/routes'
+import { useMe } from '@/shared/domain/session/api/sessionQueries'
 import { toApiError } from '@/shared/api/errors'
+import { organizationPath, workspacePath } from '@/shared/lib/routes'
+import { buttonVariants } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { ErrorState } from '@/shared/ui/error-state'
 
@@ -45,30 +48,58 @@ export function WorkspacePage() {
     return <Navigate to={organizationPath(organizationId)} replace />
   }
 
+  const basePath = workspacePath(organizationId, activeBranch.id)
+
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-          {membership.organization.name}
-        </p>
-        <h1 className="text-2xl font-semibold">{activeBranch.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {activeBranch.address.city_municipality}, {activeBranch.address.province}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
+            {membership.organization.name}
+          </p>
+          <h1 className="text-2xl font-semibold">{activeBranch.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {activeBranch.address.city_municipality}, {activeBranch.address.province}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link className={buttonVariants({ variant: 'outline' })} to={`${basePath}/inventory`}>
+            Open inventory
+          </Link>
+          <Link className={buttonVariants()} to={`${basePath}/inventory/new`}>
+            <Plus aria-hidden="true" />
+            Add item
+          </Link>
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <section aria-labelledby="branch-needs-update-heading" className="space-y-3">
+        <div>
+          <h2 id="branch-needs-update-heading" className="text-lg font-semibold">
+            Needs update
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Stock items at this branch that need a confirmation, most stale first.
+          </p>
+        </div>
+        <NeedsUpdatePanel organizationId={organizationId} branches={[activeBranch]} />
+      </section>
+
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Branch workspace</CardTitle>
+            <CardTitle>Inventory</CardTitle>
             <CardDescription>
-              Inventory, imports, and reports will attach to this organization and branch.
+              Search, adjust stock, and publish items for this branch.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Active IDs are kept in the URL so refreshes and shared links stay scoped.
-            </p>
+            <Link
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              to={`${basePath}/inventory`}
+            >
+              Go to inventory
+            </Link>
           </CardContent>
         </Card>
         <Card>
@@ -82,17 +113,6 @@ export function WorkspacePage() {
               {membership.role === 'staff'
                 ? 'Only assigned branches are listed.'
                 : 'All organization branches are available.'}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Next phase</CardTitle>
-            <CardDescription>Branch, inventory, and location tools.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              The portal shell and navigation are ready for the Phase F2 workspace.
             </p>
           </CardContent>
         </Card>

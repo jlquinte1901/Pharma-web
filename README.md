@@ -74,9 +74,10 @@ ESLint boundaries enforce:
 - `/portal/login`, `/portal/forgot-password`, `/portal/reset-password`
 - `/portal/two-factor-challenge`, `/portal/security/two-factor`
 - `/portal/accept-invite/:token`
-- `/portal` and `/portal/organizations/:organizationId/branches/:branchId`
+- `/portal` → `/portal/organizations/:organizationId/dashboard` (Needs update dashboard, portal home)
 - `/portal/onboarding`
 - `/portal/organizations/:organizationId/branches` (list, new, edit)
+- `/portal/organizations/:organizationId/branches/:branchId` (branch workspace + branch Needs update list)
 - `/portal/organizations/:organizationId/branches/:branchId/inventory` (list, new, edit/match)
 - `/admin`
 - `/forbidden`
@@ -115,10 +116,11 @@ on the API. Without them, the branch form still supports manual coordinates and 
   separate lazy assets. `maplibre-gl` is excluded from Vite dependency pre-bundling so its worker
   URL resolves in dev, and the build emits `assets/maplibre-gl-worker.mjs` for production.
 
-### Demo searches (seed data around Cagayan de Oro: 8.4851, 124.6472)
+### Demo searches (seed data around Butuan City: 8.9475, 125.5406)
 
-Because Mapbox is not configured, use "Enter coordinates manually" with `8.4851` / `124.6472`
-(or allow browser location if you are in the area). Radius 10 km shows all 9 demo branches.
+The 9 demo branches are in Butuan City, Agusan del Norte 8600 (Montilla Boulevard). Because Mapbox
+is not configured, use "Enter coordinates manually" with `8.9475` / `125.5406` (or allow browser
+location if you are in the area). Radius 10 km shows all 9 demo branches; 5 km shows 8.
 
 | Search                                           | Expected tiers                                     |
 | ------------------------------------------------ | -------------------------------------------------- |
@@ -132,6 +134,44 @@ The demo Mefenamic Acid listings were re-confirmed through the stock confirmatio
 fresh tier is visible; other seed timestamps age according to when the seed last ran.
 
 Legacy backend links such as `/reset-password` and `/accept-invite?token=…` redirect to the portal paths.
+
+## Daily stock workflow (F4)
+
+- **Needs update dashboard (portal home):** `/portal` lands on
+  `/portal/organizations/:organizationId/dashboard`. It loads `freshness=overdue` and
+  `freshness=unknown` inventory buckets for every branch the signed-in member can see (owners: all
+  branches; staff: assigned branches only), merges them and sorts by staleness — never-confirmed
+  items first, then the oldest confirmation. It supports a branch filter, 10 items per page, low
+  stock and draft badges, and a refresh button. Each branch workspace shows the same panel scoped
+  to that branch.
+- **Adjust stock dialog:** type (`receipt`, `sale_adjustment`, `damage`, `correction`), method
+  (`change by amount` or `set exact quantity`), optional reason, and a live result preview.
+  Negative results, non-integers, zero changes, and >10,000,000 are blocked before any request.
+  The preview warns about low-stock and out-of-stock results and notes status-only items.
+- **Idempotency:** every adjustment submit sends a UUID `Idempotency-Key` generated once per
+  payload (one user intent). Retrying the same payload reuses the key; editing the payload rotates
+  it. Save is locked while in flight and the dialog cannot be closed mid-save, so double-taps send
+  one request. A 409 `idempotency_key_reused` rotates the key for the next attempt.
+- **One-tap "Confirm still accurate":** available on inventory rows, item detail, branch workspace
+  and dashboard list. Rapid double-taps are collapsed with a synchronous in-flight lock plus a
+  1.5 s cooldown after success, so only one confirmation movement is created.
+- **No optimistic quantity updates:** rows, preview panels, and detail quantities stay on the
+  server-confirmed value until the mutation resolves. On success the server-returned item updates
+  the item cache and the branch inventory query prefix is invalidated, refreshing lists, dashboard
+  buckets, and movement history; movement history is read-only and filterable by movement type.
+- **Freshness and the customer view:** confirm and adjust reset `last_stock_confirmed_at`, which
+  republishes the public listing. Customer search reflects the new freshness/availability after
+  its short public cache expires (about 30 seconds).
+
+### Verification
+
+- `format`, `format:check`, `lint`, `typecheck`, `test`, `build` pass; **61 tests pass**.
+- F4 tests cover preview math/negative blocking, idempotency key reuse/rotation, double-submit
+  locking, confirm double-tap/cooldown, dashboard staleness ordering + branch filter + confirm
+  removal, movement history filter/empty/error states, and an end-to-end list adjustment proving no
+  optimistic update and server-confirmed refresh.
+- Backend untouched in F4; its existing `Idempotency-Key` adjustment middleware and `confirm-stock`
+  contracts are used as generated in the OpenAPI types.
 
 ## Demo accounts
 

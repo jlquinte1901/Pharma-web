@@ -78,10 +78,11 @@ function SidebarContent({
   const location = useLocation()
   const logout = useLogout()
   const branchesBase = `${organizationPath(activeOrganizationId)}/branches`
-  const dashboardPath = activeBranchId
-    ? workspacePath(activeOrganizationId, activeBranchId)
-    : organizationPath(activeOrganizationId)
-  const inventoryPath = activeBranchId ? `${dashboardPath}/inventory` : null
+  const dashboardPath = `${organizationPath(activeOrganizationId)}/dashboard`
+  const inventoryBranchId = activeBranchId || branches[0]?.id || ''
+  const inventoryPath = inventoryBranchId
+    ? `${workspacePath(activeOrganizationId, inventoryBranchId)}/inventory`
+    : null
 
   function targetFor(section: NavItem['section']): string | null {
     if (section === 'dashboard') {
@@ -139,7 +140,7 @@ function SidebarContent({
           value={activeOrganizationId}
           onChange={(event) => {
             onNavigate?.()
-            navigate(organizationPath(event.target.value))
+            navigate(`${organizationPath(event.target.value)}/dashboard`)
           }}
         >
           {me.memberships.map((item) => (
@@ -155,10 +156,17 @@ function SidebarContent({
           value={activeBranchId}
           disabled={branches.length === 0}
           onChange={(event) => {
+            if (event.target.value === '') {
+              return
+            }
+
             onNavigate?.()
             navigate(workspacePath(activeOrganizationId, event.target.value))
           }}
         >
+          {activeBranchId === '' && branches.length > 0 ? (
+            <option value="">Select branch…</option>
+          ) : null}
           {branches.length === 0 ? <option value="">No branches yet</option> : null}
           {branches.map((branch) => (
             <option key={branch.id} value={branch.id}>
@@ -368,7 +376,9 @@ export function PortalLayout() {
             <p className="truncate text-xs text-muted-foreground">
               {activeBranch
                 ? `${activeBranch.address.city_municipality}, ${activeBranch.address.province}`
-                : 'Add a branch to start inventory'}
+                : visibleBranches.length === 0
+                  ? 'Add a branch to start inventory'
+                  : 'Needs update dashboard'}
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
