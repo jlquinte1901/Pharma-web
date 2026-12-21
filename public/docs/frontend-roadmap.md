@@ -17,8 +17,8 @@ Work one phase at a time. Do not start a phase until the previous exit criteria 
 | F2 | Portal basics (branch, items, publishing) | L | ☑ |
 | F3 | Customer search (**demo milestone**) | L | ◐ |
 | F4 | Daily stock workflow | M | ◐ |
-| F5 | Import wizard | XL | ☐ |
-| F6 | Staff, reports, audit | M | ☐ |
+| F5 | Import wizard | XL | ◐ |
+| F6 | Staff, reports, audit | M | ◐ |
 | F7 | Admin area | M | ☐ |
 | F8 | PWA hardening | M | ☐ |
 | F9 | Pilot readiness | M | ☐ |
@@ -180,16 +180,16 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Prerequisite:** 2–3 real pharmacy sample files.
 
 **Tasks**
-- [ ] Step 1 Upload: branch, mode (Snapshot/Partial with plain-language explanations), drag-and-drop, client-side extension/size check, saved template, duplicate-file `409` handling.
-- [ ] Step 2 Parse progress (polling 2 s, backoff to 5 s, stop when hidden or terminal).
-- [ ] Step 3 Column mapping with suggested mapping and "save as template".
-- [ ] Step 4 Preview: counts (create/update/skip/reject, needs review), row table with filters, rejected-rows download.
-- [ ] Step 5 Match review: pick a suggestion, search the catalog, skip, or leave unmatched; never auto-confirm fuzzy matches.
-- [ ] Step 6 Approve and load: summary, progress, result summary.
-- [ ] Banner for snapshot mode: "Items missing from this file will be flagged, not deleted."
-- [ ] Resumable from server status (`/portal/.../imports/:importId`); cancel before loading.
-- [ ] Import history and template management.
-- [ ] Accessible stepper, live-region progress, `inventory.import` permission block.
+- [x] Step 1 Upload: branch, mode (Snapshot/Partial with plain-language explanations), drag-and-drop, client-side extension/size check, saved template, duplicate-file `409` handling.
+- [x] Step 2 Parse progress (polling 2 s, backoff to 5 s, stop when hidden or terminal).
+- [x] Step 3 Column mapping with suggested mapping and "save as template".
+- [x] Step 4 Preview: counts (create/update/skip/reject, needs review), row table with filters, rejected-rows download.
+- [x] Step 5 Match review: pick a suggestion, search the catalog, skip, or leave unmatched; never auto-confirm fuzzy matches.
+- [x] Step 6 Approve and load: summary, progress, result summary.
+- [x] Banner for snapshot mode: "Items missing from this file will be flagged, not deleted."
+- [x] Resumable from server status (`/portal/.../imports/:importId`); cancel before loading.
+- [x] Import history and template management.
+- [x] Accessible stepper, live-region progress, `inventory.import` permission block.
 
 **Exit criteria**
 - Real sample files import end to end.
@@ -203,11 +203,11 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Features:** PP-11, PP-12, PP-13, PP-14
 
 **Tasks**
-- [ ] Invite members (email, role, permissions, branches), member list, edit/remove, revoke invitations.
-- [ ] Reports dashboard: totals, low stock, stale, movements, import summaries, staff activity; date filters.
-- [ ] Audit log view (owner only, read-only, rendered as text).
-- [ ] Catalog suggestion form and status list.
-- [ ] CSV export with formula-injection protection (prefix cells beginning `=`, `+`, `-`, `@`).
+- [x] Invite members (email, role, permissions, branches), member list, edit/remove, revoke invitations.
+- [x] Reports dashboard: totals, low stock, stale, movements, import summaries, staff activity; date filters.
+- [x] Audit log view (owner only, read-only, rendered as text).
+- [x] Catalog suggestion form and status list.
+- [x] CSV export with formula-injection protection (prefix cells beginning `=`, `+`, `-`, `@`).
 
 **Exit criteria**
 - A staff member sees only permitted screens and branches; forbidden states render cleanly.

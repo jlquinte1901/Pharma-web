@@ -6,6 +6,8 @@ import {
   LogOut,
   Menu,
   Package,
+  Pill,
+  ScrollText,
   ShieldCheck,
   Upload,
   Users,
@@ -27,8 +29,10 @@ type NavItem = {
   label: string
   icon: LucideIcon
   permission?: string
+  ownerOnly?: boolean
   soon?: boolean
-  section: 'dashboard' | 'inventory' | 'branches' | 'imports' | 'staff' | 'reports'
+  section:
+    'dashboard' | 'inventory' | 'branches' | 'imports' | 'staff' | 'reports' | 'catalog' | 'audit'
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -44,14 +48,42 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Imports',
     icon: Upload,
     permission: 'inventory.import',
-    soon: true,
     section: 'imports',
   },
-  { label: 'Staff', icon: Users, permission: 'staff.manage', soon: true, section: 'staff' },
-  { label: 'Reports', icon: BarChart3, permission: 'reports.view', soon: true, section: 'reports' },
+  {
+    label: 'Staff',
+    icon: Users,
+    permission: 'staff.manage',
+    ownerOnly: true,
+    section: 'staff',
+  },
+  {
+    label: 'Reports',
+    icon: BarChart3,
+    permission: 'reports.view',
+    ownerOnly: true,
+    section: 'reports',
+  },
+  {
+    label: 'Catalog',
+    icon: Pill,
+    ownerOnly: true,
+    section: 'catalog',
+  },
+  {
+    label: 'Audit log',
+    icon: ScrollText,
+    permission: 'audit.view',
+    ownerOnly: true,
+    section: 'audit',
+  },
 ]
 
-function canUse(membership: Membership, permission?: string): boolean {
+function canUse(membership: Membership, permission?: string, ownerOnly?: boolean): boolean {
+  if (ownerOnly && membership.role !== 'owner') {
+    return false
+  }
+
   if (!permission) {
     return true
   }
@@ -83,6 +115,14 @@ function SidebarContent({
   const inventoryPath = inventoryBranchId
     ? `${workspacePath(activeOrganizationId, inventoryBranchId)}/inventory`
     : null
+  const importsPath = inventoryBranchId
+    ? `${workspacePath(activeOrganizationId, inventoryBranchId)}/imports`
+    : null
+  const organizationBase = organizationPath(activeOrganizationId)
+  const staffPath = `${organizationBase}/staff`
+  const reportsPath = `${organizationBase}/reports`
+  const catalogPath = `${organizationBase}/catalog-suggestions`
+  const auditPath = `${organizationBase}/audit-logs`
 
   function targetFor(section: NavItem['section']): string | null {
     if (section === 'dashboard') {
@@ -93,8 +133,28 @@ function SidebarContent({
       return inventoryPath
     }
 
+    if (section === 'imports') {
+      return importsPath
+    }
+
     if (section === 'branches') {
       return branchesBase
+    }
+
+    if (section === 'staff') {
+      return staffPath
+    }
+
+    if (section === 'reports') {
+      return reportsPath
+    }
+
+    if (section === 'catalog') {
+      return catalogPath
+    }
+
+    if (section === 'audit') {
+      return auditPath
     }
 
     return null
@@ -109,12 +169,32 @@ function SidebarContent({
       return inventoryPath !== null && location.pathname.startsWith(inventoryPath)
     }
 
+    if (section === 'imports') {
+      return importsPath !== null && location.pathname.startsWith(importsPath)
+    }
+
     if (section === 'branches') {
       return (
         location.pathname === branchesBase ||
         location.pathname === `${branchesBase}/new` ||
         /\/branches\/[^/]+\/edit$/.test(location.pathname)
       )
+    }
+
+    if (section === 'staff') {
+      return location.pathname.startsWith(staffPath)
+    }
+
+    if (section === 'reports') {
+      return location.pathname.startsWith(reportsPath)
+    }
+
+    if (section === 'catalog') {
+      return location.pathname.startsWith(catalogPath)
+    }
+
+    if (section === 'audit') {
+      return location.pathname.startsWith(auditPath)
     }
 
     return false
@@ -177,47 +257,49 @@ function SidebarContent({
       </div>
 
       <nav aria-label="Portal navigation" className="flex-1 space-y-1">
-        {NAV_ITEMS.filter((item) => canUse(membership, item.permission)).map((item) => {
-          const Icon = item.icon
-          const target = targetFor(item.section)
-          const active = isActive(item.section)
+        {NAV_ITEMS.filter((item) => canUse(membership, item.permission, item.ownerOnly)).map(
+          (item) => {
+            const Icon = item.icon
+            const target = targetFor(item.section)
+            const active = isActive(item.section)
 
-          if (item.soon || target === null) {
+            if (item.soon || target === null) {
+              return (
+                <div
+                  key={item.label}
+                  aria-disabled="true"
+                  className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground/70"
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                  <span>{item.label}</span>
+                  {item.soon ? (
+                    <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">
+                      Soon
+                    </span>
+                  ) : null}
+                </div>
+              )
+            }
+
             return (
-              <div
+              <Link
                 key={item.label}
-                aria-disabled="true"
-                className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground/70"
+                to={target}
+                onClick={onNavigate}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
               >
                 <Icon aria-hidden="true" className="size-4" />
-                <span>{item.label}</span>
-                {item.soon ? (
-                  <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">
-                    Soon
-                  </span>
-                ) : null}
-              </div>
+                {item.label}
+              </Link>
             )
-          }
-
-          return (
-            <Link
-              key={item.label}
-              to={target}
-              onClick={onNavigate}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
-            >
-              <Icon aria-hidden="true" className="size-4" />
-              {item.label}
-            </Link>
-          )
-        })}
+          },
+        )}
       </nav>
 
       <div className="space-y-2 border-t pt-3">
