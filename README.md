@@ -79,6 +79,11 @@ ESLint boundaries enforce:
 - `/portal/organizations/:organizationId/branches` (list, new, edit)
 - `/portal/organizations/:organizationId/branches/:branchId` (branch workspace + branch Needs update list)
 - `/portal/organizations/:organizationId/branches/:branchId/inventory` (list, new, edit/match)
+- `/portal/organizations/:organizationId/branches/:branchId/imports` (history, new, `:importId` wizard)
+- `/portal/organizations/:organizationId/staff` (owner only)
+- `/portal/organizations/:organizationId/reports` (owner only)
+- `/portal/organizations/:organizationId/audit-logs` (owner only)
+- `/portal/organizations/:organizationId/catalog-suggestions` (owner only)
 - `/admin`
 - `/forbidden`
 
@@ -173,7 +178,60 @@ Legacy backend links such as `/reset-password` and `/accept-invite?token=…` re
 - Backend untouched in F4; its existing `Idempotency-Key` adjustment middleware and `confirm-stock`
   contracts are used as generated in the OpenAPI types.
 
-## Demo accounts
+## Import wizard (F5)
+
+Routes live under `/portal/organizations/:organizationId/branches/:branchId/imports` (history,
+`new`, and `:importId` for resumable wizard state). Access needs the `inventory.import` permission
+(owners always; staff accounts are blocked with a clean forbidden state and the nav item is hidden).
+
+- **Step 1 Upload:** choose Snapshot or Partial mode with plain-language explanations and a
+  snapshot banner (“flagged as not in latest snapshot, not deleted”), drag-and-drop or file picker,
+  client-side `.csv/.xlsx/.ods` + 10 MB validation, optional saved mapping template.
+- **Step 2 Parse progress:** polls server status every 2 s, backs off to 5 s after 10 attempts,
+  pauses when the tab is hidden, stops on preview/terminal states. Uploads run through Laravel's
+  queue, so run `php artisan queue:work` while testing imports locally.
+- **Step 3 Column mapping:** shows detected header columns and suggested field mapping, loads
+  templates, saves new templates per branch, and rebuilds the preview with
+  `PATCH /imports/{import}/mapping`.
+- **Step 4 Preview:** create/update/skip/reject counts plus an accurate “needs review” count,
+  server-filtered/paginated row table (action + match status), and rejected-rows CSV download.
+- **Step 5 Match review:** shows only create/update rows needing review; suggestions are never
+  auto-confirmed. Confirm a suggestion, search the catalog and pick a medicine, skip for now, or
+  leave the row unmatched.
+- **Step 6 Approve and load:** summary, required review checkbox, cancel confirmation, duplicate
+  file handling (backend 422/409 “already been applied” offers an explicit “Apply this file again
+  anyway” using `force=true`), live loading status, and a completed result summary.
+- **History & templates:** import history with status filter/pagination/resume links and saved
+  template delete. Reloading `:importId` resumes from server status.
+- **No deletion implied anywhere:** copy consistently says items missing from a snapshot are
+  flagged, not deleted; partial imports leave other items untouched.
+
+Sample file for manual testing: `public/docs/demo-import-sample.csv` (matches existing seeded
+Ascorbic Acid / Azithromycin items, includes a duplicate row and an invalid-quantity row).
+
+## Staff, reports, audit, catalog (F6)
+
+- **Staff (`/portal/organizations/:org/staff`, owner only):** invite by email with role
+  (owner/staff) and branch assignments, role descriptions, member list with edit-role/branch
+  dialog, remove-member confirmation dialog, invitations list with revoke for pending invites.
+  Member/invitation mutations refresh the reports summary cache.
+- **Reports (`/reports`, owner only):** totals (items, published, low/out of stock, stale,
+  branches, members, pending invites, movements today), low-stock list, stale-items list, stock
+  movements, per-branch import summaries, and staff activity. Branch filter applies to totals,
+  low stock, stale items, and movements; date filters apply to movements and staff activity.
+- **Audit log (`/audit-logs`, owner only):** read-only table with action text filter and date
+  range; `before`/`after` values are rendered strictly as plain text (never HTML).
+- **Catalog suggestions (`/catalog-suggestions`, owner only):** suggestion form (name, strength,
+  dosage form, brand, notes), status filter/list, and pagination.
+- **CSV exports:** low stock, stale items, movements, staff activity, audit log, and suggestions
+  use the shared `buildCsv` helper in `src/shared/lib/csv.ts`, which prefixes string cells
+  beginning with `=`, `+`, `-`, `@`, tab, or carriage return with `'` (formula-injection
+  protection) while keeping numeric cells numeric.
+- **Permissions:** staff see only Dashboard, Inventory, and Branches in the nav (plus Imports only
+  if `inventory.import` is granted); Staff, Reports, Catalog, and Audit log are owner-only and
+  render `PortalForbidden` if visited directly.
+
+### Demo accounts
 
 Owners require TOTP. In the local backend seed, demo owners use the development-only secret
 `JBSWY3DPEHPK3PXP`. Staff accounts sign in without 2FA and only see their assigned branch.
