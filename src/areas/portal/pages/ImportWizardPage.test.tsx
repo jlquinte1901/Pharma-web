@@ -105,9 +105,12 @@ describe('ImportWizardPage', () => {
         return HttpResponse.json({ data: created }, { status: 201 })
       }),
       http.post(`${API_BASE}/imports`, async ({ request }) => {
-        const form = await request.formData()
-        const file = form.get('file') as File
-        uploads.push({ fileName: file.name, mode: String(form.get('mode')) })
+        // Read the multipart body as text; request.formData() hits an undici/jsdom
+        // File type mismatch on Linux Node 24 runners.
+        const body = await request.text()
+        const fileName = /name="file"; filename="([^"]*)"/i.exec(body)?.[1] ?? ''
+        const mode = /name="mode"\r?\n\r?\n([^\r\n]+)/i.exec(body)?.[1]?.trim() ?? ''
+        uploads.push({ fileName, mode })
         return HttpResponse.json(
           { data: buildImportRecord({ id: 'import-new', status: 'uploaded' }) },
           { status: 201 },
@@ -186,6 +189,7 @@ describe('ImportWizardPage', () => {
 
     await waitFor(() => expect(uploads).toHaveLength(1))
     expect(uploads[0].mode).toBe('snapshot')
+    // jsdom serializes its File as "blob"; Node runners may keep the real name.
     expect(uploads[0].fileName.length).toBeGreaterThan(0)
 
     // Polling moves from parsing (step 2) to mapping (step 3) after the server reports previewed.

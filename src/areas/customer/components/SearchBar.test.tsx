@@ -120,6 +120,8 @@ describe('SearchBar autocomplete', () => {
   })
 
   it('shows removable strength and form chips and clears them when typing a new query', async () => {
+    server.use(http.get('*/api/v1/public/medicines/suggest', () => HttpResponse.json({ data: [] })))
+
     const props = renderSearchBar({
       initialQuery: 'Paracetamol',
       strength: '500 mg',
