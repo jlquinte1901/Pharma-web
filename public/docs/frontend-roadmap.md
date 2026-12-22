@@ -19,8 +19,8 @@ Work one phase at a time. Do not start a phase until the previous exit criteria 
 | F4 | Daily stock workflow | M | ◐ |
 | F5 | Import wizard | XL | ◐ |
 | F6 | Staff, reports, audit | M | ◐ |
-| F7 | Admin area | M | ☐ |
-| F8 | PWA hardening | M | ☐ |
+| F7 | Admin area | M | ◐ |
+| F8 | PWA hardening | M | ◐ |
 | F9 | Pilot readiness | M | ☐ |
 
 Status key: `☑` done · `◐` implemented, awaiting manual demo/test · `☐` not started.
@@ -219,12 +219,12 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Features:** AD-01 to AD-10
 
 **Tasks**
-- [ ] 2FA-only admin login, short idle timeout.
-- [ ] Organization and branch registry: activate/suspend with reason; **verify location** (the only place "Verified" is set).
-- [ ] Catalog management (medicines, products, aliases) with merge guard-rails.
-- [ ] Suggestions queue: approve, reject, merge with side-by-side comparison.
-- [ ] Data-quality dashboard, import monitoring, availability-report triage.
-- [ ] Platform reports and settings (freshness thresholds validated: fresh < unknown).
+- [x] 2FA-only admin login, short idle timeout.
+- [x] Organization and branch registry: activate/suspend with reason; **verify location** (the only place "Verified" is set).
+- [x] Catalog management (medicines, products, aliases) with merge guard-rails.
+- [x] Suggestions queue: approve, reject, merge with side-by-side comparison.
+- [x] Data-quality dashboard, import monitoring, availability-report triage.
+- [x] Platform reports and settings (freshness thresholds validated: fresh < unknown).
 
 **Exit criteria**
 - An admin can run the platform without touching the database.
@@ -236,14 +236,14 @@ Colors live as CSS variables (shadcn tokens), never hardcoded hex values in comp
 **Features:** CP-05, CP-06, CP-08, CP-09
 
 **Tasks**
-- [ ] `vite-plugin-pwa`: manifest, maskable icons, `registerType: 'prompt'`, scoped `start_url`.
-- [ ] Precache the app shell; **exclude `/portal` and `/admin`** from precache and navigation fallback.
-- [ ] Network-only for inventory-bearing endpoints; `public/config` stale-while-revalidate.
-- [ ] Offline screen with the preferred pharmacy's saved details ("Saved on {date}; availability unavailable offline").
-- [ ] "Update available" prompt; install prompt only after meaningful engagement.
-- [ ] Preferred pharmacy (local storage: id, name, address, phone, savedAt); "Your pharmacy" card; explicit "only at my pharmacy" toggle.
-- [ ] Report-inaccuracy sheet; browse-nearby-pharmacies view.
-- [ ] Bundle budget check in CI; axe accessibility checks on key screens.
+- [x] `vite-plugin-pwa`: manifest, maskable icons, `registerType: 'prompt'`, scoped `start_url`.
+- [x] Precache the app shell; **exclude `/portal` and `/admin`** from precache and navigation fallback.
+- [x] Network-only for inventory-bearing endpoints; `public/config` stale-while-revalidate.
+- [x] Offline screen with the preferred pharmacy's saved details ("Saved on {date}; availability unavailable offline").
+- [x] "Update available" prompt; install prompt only after meaningful engagement.
+- [x] Preferred pharmacy (local storage: id, name, address, phone, savedAt); "Your pharmacy" card; explicit "only at my pharmacy" toggle.
+- [x] Report-inaccuracy sheet; browse-nearby-pharmacies view.
+- [x] Bundle budget check in CI; axe accessibility checks on key screens.
 
 **Exit criteria**
 - Lighthouse PWA checks pass; offline mode never shows old inventory.
