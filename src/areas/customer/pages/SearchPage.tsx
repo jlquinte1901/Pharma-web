@@ -5,10 +5,15 @@ import { usePublicConfig } from '@/areas/customer/api/usePublicConfig'
 import { usePublicSearch } from '@/areas/customer/api/usePublicSearch'
 import { CustomerHeader } from '@/areas/customer/components/CustomerHeader'
 import { LocationControls, type RadiusOption } from '@/areas/customer/components/LocationControls'
+import { NearbyPharmacies } from '@/areas/customer/components/NearbyPharmacies'
+import { OfflineScreen } from '@/areas/customer/components/OfflineScreen'
+import { PreferredPharmacyCard } from '@/areas/customer/components/PreferredPharmacyCard'
 import { ResultGroups } from '@/areas/customer/components/ResultGroups'
 import { ResultSkeleton } from '@/areas/customer/components/ResultSkeleton'
 import { SearchBar } from '@/areas/customer/components/SearchBar'
 import { StatusLegend } from '@/areas/customer/components/StatusLegend'
+import { usePreferredPharmacy } from '@/areas/customer/hooks/usePreferredPharmacy'
+import { recordEngagement } from '@/shared/lib/engagement'
 import { formatGeneratedAt } from '@/areas/customer/model/discovery/format'
 import type {
   GeocodeResult,
@@ -144,7 +149,11 @@ export function SearchPage() {
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null)
   const [revealBranchId, setRevealBranchId] = useState<string | null>(null)
+  const [onlyAtPreferred, setOnlyAtPreferred] = useState(false)
   const listTopRef = useRef<HTMLDivElement | null>(null)
+  const lastEngagedKeyRef = useRef<string | null>(null)
+  const preferredHook = usePreferredPharmacy()
+  const preferred = preferredHook.preferred
 
   const patchParams = useCallback(
     (patch: Record<string, string | null>) => {
@@ -305,11 +314,28 @@ export function SearchPage() {
   const searchData = search.data
   const results = searchData?.data ?? []
   const totalResults = searchData?.meta.total ?? 0
+  const filteredToPreferred = onlyAtPreferred && preferred !== null
+  const visibleResults = filteredToPreferred
+    ? results.filter((result) => result.branch.id === preferred.id)
+    : results
   const lastPage = searchData?.meta.last_page ?? 1
   const generatedLabel = formatGeneratedAt(searchData?.generated_at)
   const disclaimer = searchData?.disclaimer ?? config.data?.data.disclaimer ?? undefined
   const nextRadius = radiusOptions.find((option) => option.value > radius) ?? null
-  const showMap = viewMode === 'map' && results.length > 0 && point !== null
+  const showMap = viewMode === 'map' && visibleResults.length > 0 && point !== null
+
+  useEffect(() => {
+    if (!canSearch || !search.data) {
+      return
+    }
+
+    if (lastEngagedKeyRef.current === searchKey) {
+      return
+    }
+
+    lastEngagedKeyRef.current = searchKey
+    recordEngagement()
+  }, [canSearch, search.data, searchKey])
 
   let resultsContent
 
@@ -368,14 +394,26 @@ export function SearchPage() {
   } else if (search.isPending) {
     resultsContent = <ResultSkeleton />
   } else if (search.isError && !searchData) {
-    resultsContent = <SearchError error={search.error} onRetry={() => void search.refetch()} />
+    const apiError = search.error instanceof ApiError ? search.error : toApiError(search.error)
+    const isOffline =
+      (typeof navigator !== 'undefined' && navigator.onLine === false) || apiError.status === 0
+
+    resultsContent = isOffline ? (
+      <OfflineScreen preferred={preferred} />
+    ) : (
+      <SearchError error={search.error} onRetry={() => void search.refetch()} />
+    )
   } else if (searchData) {
     resultsContent = (
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">
-              {totalResults} {totalResults === 1 ? 'pharmacy' : 'pharmacies'} near {nearLabel}
+              {filteredToPreferred ? visibleResults.length : totalResults}{' '}
+              {(filteredToPreferred ? visibleResults.length : totalResults) === 1
+                ? 'pharmacy'
+                : 'pharmacies'}{' '}
+              near {nearLabel}
             </h2>
             <p className="text-sm text-muted-foreground">
               {results[0]?.medicine.label ? `${results[0].medicine.label} · ` : ''}
@@ -450,6 +488,16 @@ export function SearchPage() {
               }
             />
           )
+        ) : visibleResults.length === 0 ? (
+          <EmptyState
+            title="Not listed at your saved pharmacy"
+            description={`${preferred?.name ?? 'Your pharmacy'} did not list this medicine within ${radius} km. It may still be available — call them to ask — or view all pharmacies.`}
+            action={
+              <Button type="button" variant="outline" onClick={() => setOnlyAtPreferred(false)}>
+                Show all pharmacies
+              </Button>
+            }
+          />
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -493,6 +541,16 @@ export function SearchPage() {
                   Map
                 </button>
               </div>
+              {preferred ? (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={onlyAtPreferred}
+                    onChange={(event) => setOnlyAtPreferred(event.target.checked)}
+                  />
+                  Filter results to my pharmacy
+                </label>
+              ) : null}
               <p className="text-xs text-muted-foreground">
                 {locationLabel ? `Search point: ${locationLabel}` : null}
               </p>
@@ -516,7 +574,7 @@ export function SearchPage() {
                     }
                   >
                     <SearchMap
-                      items={results}
+                      items={visibleResults}
                       selectedBranchId={selectedBranchId}
                       center={{ lat: point.lat, lng: point.lng }}
                       radiusKm={radius}
@@ -527,7 +585,7 @@ export function SearchPage() {
                 </div>
                 <div ref={listTopRef} className="min-w-0">
                   <ResultGroups
-                    results={results}
+                    results={visibleResults}
                     selectedBranchId={selectedBranchId}
                     onSelect={handleSelectFromCard}
                     detailPath={detailPath}
@@ -537,7 +595,7 @@ export function SearchPage() {
             ) : (
               <div ref={listTopRef} className="min-w-0">
                 <ResultGroups
-                  results={results}
+                  results={visibleResults}
                   selectedBranchId={selectedBranchId}
                   onSelect={handleSelectFromCard}
                   detailPath={detailPath}
@@ -618,11 +676,29 @@ export function SearchPage() {
             onRadiusChange={handleRadiusChange}
             onClearLocation={handleClearLocation}
           />
+
+          {preferred ? (
+            <PreferredPharmacyCard
+              preferred={preferred}
+              onlyAtPreferred={onlyAtPreferred}
+              onToggleOnly={setOnlyAtPreferred}
+              onRemove={() => {
+                preferredHook.clear()
+                setOnlyAtPreferred(false)
+              }}
+            />
+          ) : null}
         </section>
 
         <section className="mt-6 space-y-4" aria-label="Search results" aria-live="polite">
           {resultsContent}
         </section>
+
+        {point ? (
+          <div className="mt-8">
+            <NearbyPharmacies point={{ lat: point.lat, lng: point.lng }} radiusKm={radius} />
+          </div>
+        ) : null}
 
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
           <p>PharmaSpot shows pharmacy-reported availability, never guarantees.</p>

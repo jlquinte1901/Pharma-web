@@ -231,6 +231,56 @@ Ascorbic Acid / Azithromycin items, includes a duplicate row and an invalid-quan
   if `inventory.import` is granted); Staff, Reports, Catalog, and Audit log are owner-only and
   render `PortalForbidden` if visited directly.
 
+## Admin area (F7)
+
+`/admin` uses the existing hardened guards (`RequireAuth` → `RequireTwoFactor` → `RequirePlatformAdmin`)
+and adds an idle auto-logout after **15 minutes** of no pointer/keyboard/scroll activity
+(`useAdminIdleTimeout`). Create a local platform admin with the backend command
+`php artisan platform:create-admin admin@pharmaspot.local --password=password`.
+
+- **Dashboard:** platform totals, discovery/import/inventory counts, data-quality task list.
+- **Organizations:** search/status filters, pagination, activate/suspend confirmation dialog
+  (pending organizations can be activated only when the owner's email is verified).
+- **Branches:** search/status/verification filters, coordinate display, activate/suspend, and the
+  only **Verify location** action (declared → verified). Missing-location errors from the API are
+  shown in the confirmation dialog.
+- **Catalog:** tabbed medicines/products/aliases. Create medicine (with ingredient), edit medicine
+  metadata/prescription-only/status, add/edit brand products, approve/reject pending aliases.
+- **Suggestions queue:** side-by-side proposed vs selected catalog medicine comparison with catalog
+  search, approve (create new medicine), reject, or merge into the selected medicine.
+- **Reports:** operations counters, import completed/failed monitoring, discovery counts, and
+  duplicate-inventory group table. _Availability-report triage has no admin list endpoint in the
+  current API, so the UI only notes this limitation._
+- **Settings:** freshness hours (client-validated `fresh < unknown`), radius options/max, public
+  disclaimer; saved via `PATCH /v1/admin/settings`.
+- _Backend note:_ suspend/activate requests currently accept only `status` (no reason field), so the
+  UI does not send a reason; it is recorded as an audit-log status change by the backend.
+
+## PWA hardening (F8)
+
+- **vite-plugin-pwa** with `registerType: 'prompt'`, manifest `scope: '/'`, `start_url: '/'`,
+  192/512 icons plus a maskable 512 icon (`public/icons`).
+- **Precache:** app shell only (`globPatterns` JS/CSS/HTML/icons/fonts) with portal/admin/map lazy
+  chunks ignored. `navigateFallback` serves `/index.html` offline but its denylist excludes
+  `/portal`, `/admin`, `/api`, `/sanctum`, so staff never receive a stale cached portal build.
+- **Runtime caching:** `/api/v1/public/config` is `StaleWhileRevalidate` (max 1, 24h); every other
+  `/api/` request is `NetworkOnly` — inventory-bearing responses are never cached by the service
+  worker.
+- **Update & install prompts:** "new version available" banner calls `updateServiceWorker(true)`;
+  the install prompt appears only after meaningful engagement (2 recorded customer actions).
+- **Preferred pharmacy:** saved in localStorage as `{ id, name, address, phone, savedAt }` only
+  (never inventory). "Your pharmacy" card on home; "Save as my pharmacy" on detail; explicit
+  "Only at my pharmacy" filter with a friendly "not listed at your saved pharmacy" state.
+- **Offline screen:** shown for network failures, with the preferred pharmacy's saved contact
+  details and “Saved on {date}; availability unavailable offline”.
+- **Report inaccuracy:** dialog on the pharmacy detail page posts to
+  `/v1/public/availability-reports` (reason + optional note, no coordinates).
+- **Browse nearby pharmacies:** collapsible list from `/v1/public/branches/nearby` using the
+  in-memory search point, with distance, open-now, Call and detail links.
+- **CI:** `npm run budget` enforces the 150 KB gzip initial-search-route JS budget
+  (currently ~137.9 KB), and `src/app/a11y.test.tsx` runs axe-core checks on the customer home and
+  portal login.
+
 ### Demo accounts
 
 Owners require TOTP. In the local backend seed, demo owners use the development-only secret

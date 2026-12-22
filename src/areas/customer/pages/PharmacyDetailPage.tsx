@@ -1,5 +1,17 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Navigation, Phone, RefreshCw } from 'lucide-react'
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  Flag,
+  Navigation,
+  Phone,
+  RefreshCw,
+} from 'lucide-react'
+import { ReportInaccuracyDialog } from '@/areas/customer/components/ReportInaccuracyDialog'
+import { usePreferredPharmacy } from '@/areas/customer/hooks/usePreferredPharmacy'
+import { recordEngagement } from '@/shared/lib/engagement'
 import { usePublicBranch } from '@/areas/customer/api/usePublicBranch'
 import { CustomerHeader } from '@/areas/customer/components/CustomerHeader'
 import { HoursTable } from '@/areas/customer/components/HoursTable'
@@ -51,6 +63,17 @@ export function PharmacyDetailPage() {
   const [searchParams] = useSearchParams()
   const medicineId = searchParams.get('medicine_id')
   const branch = usePublicBranch(branchId, medicineId)
+  const preferredHook = usePreferredPharmacy()
+  const preferred = preferredHook.preferred
+  const [reportOpen, setReportOpen] = useState(false)
+  const [saveNotice, setSaveNotice] = useState<string | null>(null)
+  const detailId = branch.data?.data.id
+
+  useEffect(() => {
+    if (detailId) {
+      recordEngagement()
+    }
+  }, [detailId])
 
   const backSearch = new URLSearchParams()
 
@@ -137,7 +160,39 @@ export function PharmacyDetailPage() {
                 {detail.organization_name}
               </p>
               <h1 className="text-2xl font-semibold tracking-tight">{detail.name}</h1>
-              <OpenNowBadge isOpenNow={detail.is_open_now} />
+              <div className="flex flex-wrap items-center gap-2">
+                <OpenNowBadge isOpenNow={detail.is_open_now} />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={preferred?.id === detail.id}
+                  onClick={() => {
+                    preferredHook.save({
+                      id: detail.id,
+                      name: detail.name,
+                      address: formatAddressLines(detail.address).join(', '),
+                      phone: detail.phone,
+                      savedAt: new Date().toISOString(),
+                    })
+                    setSaveNotice(
+                      `${detail.name} is now “Your pharmacy”. Only its contact details are saved on this device.`,
+                    )
+                  }}
+                >
+                  {preferred?.id === detail.id ? (
+                    <BookmarkCheck aria-hidden="true" />
+                  ) : (
+                    <Bookmark aria-hidden="true" />
+                  )}
+                  {preferred?.id === detail.id ? 'Saved as my pharmacy' : 'Save as my pharmacy'}
+                </Button>
+              </div>
+              {saveNotice ? (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {saveNotice}
+                </p>
+              ) : null}
             </div>
 
             {medicineId && detail.medicine ? (
@@ -167,6 +222,17 @@ export function PharmacyDetailPage() {
                   Availability and price are reported by the pharmacy and can change. Call before
                   travelling.
                 </p>
+                {detail.listing ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setReportOpen(true)}
+                  >
+                    <Flag aria-hidden="true" />
+                    Report inaccurate info
+                  </Button>
+                ) : null}
               </section>
             ) : (
               <Alert>
@@ -246,6 +312,15 @@ export function PharmacyDetailPage() {
                 Pharmacy portal
               </Link>
             </footer>
+
+            {detail.listing ? (
+              <ReportInaccuracyDialog
+                open={reportOpen}
+                onClose={() => setReportOpen(false)}
+                publicListingId={detail.listing.id}
+                branchName={detail.name}
+              />
+            ) : null}
           </>
         )}
       </div>
