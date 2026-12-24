@@ -2,6 +2,9 @@ import { createContext, useContext } from 'react'
 
 export type GeoOrigin = 'gps' | 'area' | 'map' | 'manual'
 
+/** Demo-area default so the map is useful before a location is chosen. */
+export const DEFAULT_MAP_CENTER = { lat: 8.9475, lng: 125.5406 } as const
+
 export type GeoPoint = {
   lat: number
   lng: number
@@ -86,24 +89,17 @@ export class DeviceLocationError extends Error {
 export function deviceLocationErrorMessage(code: DeviceLocationErrorCode): string {
   switch (code) {
     case 'unsupported':
-      return 'This browser cannot share your location. Search by area or enter coordinates instead.'
+      return 'This browser cannot share your location. Pan the map and tap “Search this area” instead.'
     case 'denied':
-      return 'Location permission was denied by the browser. Click the icon left of the address bar, set Location to Allow, then try again — or enter coordinates below.'
+      return 'Location permission was denied by the browser. Click the icon left of the address bar, set Location to Allow, then try again.'
     case 'timeout':
-      return 'Your browser took too long to get a location. Make sure the browser site permission is Allow and Windows location is on, then try again — or enter coordinates below.'
+      return 'Location took too long. On Windows, open Settings → Privacy & security → Location and turn on “Location services” and “Let desktop apps access your location”, then try again.'
     case 'unavailable':
-      return 'Your browser could not determine a location (this needs Wi-Fi positioning or GPS). Enter coordinates below to search near an area.'
+      return 'Your browser could not determine a location right now. You can pan the map and tap “Search this area” instead.'
   }
 }
 
-/**
- * Requests the device location only when called from an explicit user action.
- */
-export function requestDeviceLocation(): Promise<{ lat: number; lng: number }> {
-  if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
-    return Promise.reject(new DeviceLocationError('unsupported'))
-  }
-
+function getCurrentPositionOnce(options: PositionOptions): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     let settled = false
 
@@ -117,30 +113,95 @@ export function requestDeviceLocation(): Promise<{ lat: number; lng: number }> {
       callback()
     }
 
-    const safetyTimer = window.setTimeout(() => {
-      finish(() => reject(new DeviceLocationError('timeout')))
-    }, 22_000)
+    const safetyTimer = window.setTimeout(
+      () => {
+        finish(() => reject(new DeviceLocationError('timeout')))
+      },
+      (options.timeout ?? 15_000) + 1_500,
+    )
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        finish(() =>
-          resolve({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          }),
-        )
+        finish(() => resolve(position))
       },
       (error) => {
         const code: DeviceLocationErrorCode =
-          error.code === error.PERMISSION_DENIED
-            ? 'denied'
-            : error.code === error.TIMEOUT
-              ? 'timeout'
-              : 'unavailable'
+          error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable'
 
         finish(() => reject(new DeviceLocationError(code)))
       },
-      { enableHighAccuracy: false, timeout: 20_000, maximumAge: 60_000 },
+      options,
     )
   })
+}
+
+async function browserPermissionIsDenied(): Promise<boolean> {
+  try {
+    if (!navigator.permissions?.query) {
+      return false
+    }
+
+    const status = await navigator.permissions.query({ name: 'geolocation' as PermissionName })
+
+    return status.state === 'denied'
+  } catch {
+    return false
+  }
+}
+
+function coordsFromPosition(position: GeolocationPosition): { lat: number; lng: number } {
+  return {
+    lat: position.coords.latitude,
+    lng: position.coords.longitude,
+  }
+}
+
+/**
+ * Requests the device location only when called from an explicit user action.
+ *
+ * Strategy:
+ * 1. If the browser already has a recent cached fix, return it immediately.
+ * 2. Otherwise ask for a fresh fix with a shorter timeout than before.
+ * 3. If the user explicitly denied permission, fail immediately instead of
+ *    making them wait for a timeout.
+ */
+export async function requestDeviceLocation(): Promise<{ lat: number; lng: number }> {
+  if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+    throw new DeviceLocationError('unsupported')
+  }
+
+  if (await browserPermissionIsDenied()) {
+    throw new DeviceLocationError('denied')
+  }
+
+  // Phase 1: accept a recently cached position (returns instantly when present).
+  try {
+    const cached = await getCurrentPositionOnce({
+      enableHighAccuracy: false,
+      timeout: 3_500,
+      maximumAge: 10 * 60_000,
+    })
+
+    return coordsFromPosition(cached)
+  } catch (caught) {
+    const error =
+      caught instanceof DeviceLocationError ? caught : new DeviceLocationError('unavailable')
+
+    if (error.code === 'denied' || error.code === 'unsupported') {
+      throw error
+    }
+  }
+
+  // Phase 2: ask the device for a fresh fix.
+  try {
+    const fresh = await getCurrentPositionOnce({
+      enableHighAccuracy: false,
+      timeout: 15_000,
+      maximumAge: 60_000,
+    })
+
+    return coordsFromPosition(fresh)
+  } catch (caught) {
+    throw caught instanceof DeviceLocationError ? caught : new DeviceLocationError('unavailable')
+  }
 }

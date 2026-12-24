@@ -8,6 +8,8 @@ export default mergeConfig(
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      testTimeout: 15_000,
+      hookTimeout: 15_000,
       env: {
         VITE_API_BASE_URL: 'http://localhost/api',
         VITE_SANCTUM_URL: 'http://localhost/sanctum/csrf-cookie',

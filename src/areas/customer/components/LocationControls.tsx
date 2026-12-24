@@ -1,14 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { LocateFixed, MapPin, Search, X } from 'lucide-react'
+import { MapPin, Search } from 'lucide-react'
 import { useGeocode } from '@/areas/customer/api/useGeocode'
 import type { GeocodeResult } from '@/areas/customer/model/discovery/types'
-import {
-  DeviceLocationError,
-  activeLocationLabel,
-  deviceLocationErrorMessage,
-  requestDeviceLocation,
-  type GeoPoint,
-} from '@/areas/customer/model/location'
+import type { GeoPoint } from '@/areas/customer/model/location'
 import { ApiError, apiErrorMessage } from '@/shared/api/errors'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
@@ -25,17 +19,19 @@ type LocationControlsProps = {
   area: string
   radius: number
   radiusOptions: RadiusOption[]
-  onLocated: (coords: { lat: number; lng: number }) => void
   onAreaSelected: (result: GeocodeResult) => void
   onCoordinatesEntered: (coords: { lat: number; lng: number }) => void
   onRadiusChange: (radius: number) => void
   onClearLocation: () => void
+  /** Controlled by the page so a failed GPS attempt can reveal manual entry. */
+  manualOpen?: boolean
+  onManualOpenChange?: (open: boolean) => void
 }
 
 function areaErrorMessage(caught: unknown): string {
   if (caught instanceof ApiError) {
     if (caught.status === 503) {
-      return 'Area search is not configured on the server yet. Use “Use my location” or enter coordinates manually below.'
+      return 'Area search is unavailable right now. Use “Use my location”, “Use map centre”, or enter coordinates manually below.'
     }
 
     if (caught.status === 429) {
@@ -49,52 +45,37 @@ function areaErrorMessage(caught: unknown): string {
 
   return apiErrorMessage(
     caught,
-    'Area search failed. Use “Use my location” or enter coordinates manually.',
+    'Area search failed. Use “Use my location”, “Use map centre”, or enter coordinates manually.',
   )
 }
 
+/**
+ * Progressive-disclosure location options shown inside the Filters panel.
+ * The primary "Use my location" action lives on the map itself.
+ */
 export function LocationControls({
   point,
   area,
   radius,
   radiusOptions,
-  onLocated,
   onAreaSelected,
   onCoordinatesEntered,
   onRadiusChange,
   onClearLocation,
+  manualOpen,
+  onManualOpenChange,
 }: LocationControlsProps) {
   const geocode = useGeocode()
-  const [locating, setLocating] = useState(false)
-  const [gpsError, setGpsError] = useState<string | null>(null)
+  const [internalManualOpen, setInternalManualOpen] = useState(false)
   const [areaQuery, setAreaQuery] = useState('')
   const [areaResults, setAreaResults] = useState<GeocodeResult[]>([])
   const [areaError, setAreaError] = useState<string | null>(null)
   const [manualLat, setManualLat] = useState('')
   const [manualLng, setManualLng] = useState('')
   const [manualError, setManualError] = useState<string | null>(null)
-  const [manualOpen, setManualOpen] = useState(false)
-  const locationLabel = activeLocationLabel(point, area)
-
-  async function locateMe() {
-    setGpsError(null)
-    setLocating(true)
-
-    try {
-      const coords = await requestDeviceLocation()
-      onLocated(coords)
-    } catch (caught) {
-      setGpsError(
-        caught instanceof DeviceLocationError
-          ? deviceLocationErrorMessage(caught.code)
-          : deviceLocationErrorMessage('unavailable'),
-      )
-      // Open the manual coordinates fallback so the user is never stuck.
-      setManualOpen(true)
-    } finally {
-      setLocating(false)
-    }
-  }
+  const isManualOpen = manualOpen ?? internalManualOpen
+  const setManualOpen = onManualOpenChange ?? setInternalManualOpen
+  const hasLocation = point !== null || area.trim() !== ''
 
   async function findArea(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -159,55 +140,22 @@ export function LocationControls({
   }
 
   return (
-    <section
-      aria-label="Search location and radius"
-      className="space-y-4 rounded-xl border bg-card p-4"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" disabled={locating} onClick={() => void locateMe()}>
-          <LocateFixed aria-hidden="true" />
-          {locating ? 'Locating…' : 'Use my location'}
-        </Button>
-
-        {locationLabel ? (
-          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-primary/10 py-1 pr-1 pl-2.5 text-xs font-medium text-primary">
-            <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="truncate">{locationLabel}</span>
-            <button
-              type="button"
-              aria-label="Clear location"
-              className="rounded-full p-1 hover:bg-primary/15"
-              onClick={onClearLocation}
-            >
-              <X aria-hidden="true" className="size-3" />
-            </button>
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground">No search location set yet.</span>
-        )}
-      </div>
-
-      {gpsError ? (
-        <p role="alert" className="text-xs text-destructive">
-          {gpsError}
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span id="radius-label" className="text-xs font-medium text-muted-foreground">
-          Radius
+    <section aria-label="Search location and radius" className="space-y-4">
+      <div className="space-y-2">
+        <span id="radius-label" className="text-xs font-semibold text-slate-600">
+          Search radius
         </span>
-        <div role="group" aria-labelledby="radius-label" className="flex flex-wrap gap-1.5">
+        <div role="group" aria-labelledby="radius-label" className="flex flex-wrap gap-2">
           {radiusOptions.map((option) => (
             <button
               key={option.value}
               type="button"
               aria-pressed={radius === option.value}
               className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                'h-10 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
                 radius === option.value
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-background text-foreground hover:bg-muted',
+                  ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
               )}
               onClick={() => onRadiusChange(option.value)}
             >
@@ -217,14 +165,25 @@ export function LocationControls({
         </div>
       </div>
 
+      {hasLocation ? (
+        <button
+          type="button"
+          className="text-xs font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+          onClick={onClearLocation}
+        >
+          Clear current location
+        </button>
+      ) : null}
+
       <form className="space-y-2" onSubmit={(event) => void findArea(event)} noValidate>
-        <Label htmlFor="customer-area-search" className="text-xs font-medium text-muted-foreground">
-          Or search an area
+        <Label htmlFor="customer-area-search" className="text-xs font-semibold text-slate-600">
+          Search an area instead
         </Label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             id="customer-area-search"
             placeholder="e.g. Poblacion, Butuan City"
+            className="h-10 bg-white"
             value={areaQuery}
             onChange={(event) => {
               setAreaQuery(event.target.value)
@@ -234,6 +193,7 @@ export function LocationControls({
           <Button
             type="submit"
             variant="outline"
+            className="h-10 bg-white"
             disabled={geocode.isPending || areaQuery.trim().length < 2}
           >
             <Search aria-hidden="true" />
@@ -248,15 +208,15 @@ export function LocationControls({
         ) : null}
 
         {areaResults.length > 0 ? (
-          <ul aria-label="Area results" className="space-y-1 rounded-lg border bg-background p-1">
+          <ul aria-label="Area results" className="space-y-1 rounded-xl border bg-white p-1">
             {areaResults.map((result) => (
               <li key={result.place_id ?? `${result.lat},${result.lng},${result.label}`}>
                 <button
                   type="button"
-                  className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                  className="flex min-h-10 w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-slate-50"
                   onClick={() => chooseArea(result)}
                 >
-                  <MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                  <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>{result.label}</span>
                 </button>
               </li>
@@ -266,14 +226,14 @@ export function LocationControls({
       </form>
 
       <details
-        open={manualOpen}
+        open={isManualOpen}
         onToggle={(event) => setManualOpen(event.currentTarget.open)}
-        className="rounded-lg border border-dashed bg-muted/20 p-3"
+        className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2.5"
       >
-        <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+        <summary className="cursor-pointer text-xs font-semibold text-slate-600">
           Enter coordinates manually (no map or area search needed)
         </summary>
-        <form className="mt-3 space-y-2" onSubmit={submitManual} noValidate>
+        <form className="mt-3 space-y-2.5" onSubmit={submitManual} noValidate>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label htmlFor="customer-manual-lat" className="text-xs">
@@ -283,6 +243,7 @@ export function LocationControls({
                 id="customer-manual-lat"
                 inputMode="decimal"
                 placeholder="8.9475"
+                className="h-10 bg-white"
                 value={manualLat}
                 onChange={(event) => {
                   setManualLat(event.target.value)
@@ -298,6 +259,7 @@ export function LocationControls({
                 id="customer-manual-lng"
                 inputMode="decimal"
                 placeholder="125.5406"
+                className="h-10 bg-white"
                 value={manualLng}
                 onChange={(event) => {
                   setManualLng(event.target.value)
@@ -311,7 +273,7 @@ export function LocationControls({
               {manualError}
             </p>
           ) : null}
-          <Button type="submit" size="sm" variant="outline">
+          <Button type="submit" size="sm" variant="outline" className="h-10 bg-white">
             Use these coordinates
           </Button>
           <p className="text-xs text-muted-foreground">
@@ -320,7 +282,7 @@ export function LocationControls({
         </form>
       </details>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         Your location is used only for this search, is not stored, and never appears in the URL.
       </p>
     </section>

@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CustomerLocationProvider } from '@/areas/customer/components/CustomerLocationProvider'
 import { SearchPage } from '@/areas/customer/pages/SearchPage'
 import { buildBranch, buildSearchResponse, buildSearchResult } from '@/test/fixtures/customer'
@@ -137,6 +137,7 @@ describe('SearchPage', () => {
     expect(await screen.findByText('Demo Pharmacy - Downtown')).toBeInTheDocument()
 
     const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Filters' }))
     await user.click(screen.getByText(/Enter coordinates manually/i))
     await user.type(screen.getByLabelText('Latitude'), '8.4851')
     await user.type(screen.getByLabelText('Longitude'), '124.6472')
@@ -225,9 +226,12 @@ describe('SearchPage', () => {
         name: 'Check reported medicine availability before you travel.',
       }),
     ).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'What do these labels mean?' }))
     expect(
-      screen.getByRole('heading', { name: 'What the availability labels mean' }),
+      await screen.findByRole('heading', { name: 'What the availability labels mean' }),
     ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close dialog' }))
 
     const banner = screen.getByRole('banner')
     expect(within(banner).queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument()
@@ -241,11 +245,75 @@ describe('SearchPage', () => {
     )
     expect(within(footer).queryByText(/sign in/i)).not.toBeInTheDocument()
 
-    const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Paracetamol' }))
 
     expect(router.state.location.search).toBe('?q=Paracetamol')
     expect(await screen.findByText('Where should we search?')).toBeInTheDocument()
     expect(searchRequests).toHaveLength(0)
+  })
+
+  it('offers Use map centre when device location times out instead of forcing manual coordinates', async () => {
+    const searchRequests: URL[] = []
+    const originalGeolocation = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
+    const originalPermissions = Object.getOwnPropertyDescriptor(navigator, 'permissions')
+
+    server.use(
+      http.get('*/api/v1/public/search', ({ request }) => {
+        searchRequests.push(new URL(request.url))
+        return HttpResponse.json(buildSearchResponse([buildSearchResult()]))
+      }),
+    )
+
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: vi.fn().mockResolvedValue({ state: 'granted' }) },
+    })
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: vi.fn((_success: PositionCallback, error?: PositionErrorCallback) => {
+          error?.({ code: 3 } as GeolocationPositionError)
+        }),
+      },
+    })
+
+    try {
+      const router = renderSearch('/?q=paracetamol')
+      const user = userEvent.setup()
+
+      await user.click(screen.getAllByRole('button', { name: 'Use my location' })[0])
+
+      expect(await screen.findByText(/Location took too long/)).toBeInTheDocument()
+      expect(screen.queryByLabelText('Latitude')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Use map centre' }))
+
+      await waitFor(() => {
+        expect(
+          searchRequests.some(
+            (url) =>
+              url.searchParams.get('lat') === '8.9475' &&
+              url.searchParams.get('lng') === '125.5406',
+          ),
+        ).toBe(true)
+      })
+
+      expect(await screen.findByText('Demo Pharmacy - Downtown')).toBeInTheDocument()
+      expect(router.state.location.search).toContain('q=paracetamol')
+      expect(router.state.location.search).not.toContain('lat=')
+      expect(router.state.location.search).not.toContain('lng=')
+    } finally {
+      if (originalGeolocation) {
+        Object.defineProperty(navigator, 'geolocation', originalGeolocation)
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).geolocation
+      }
+
+      if (originalPermissions) {
+        Object.defineProperty(navigator, 'permissions', originalPermissions)
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).permissions
+      }
+    }
   })
 })
