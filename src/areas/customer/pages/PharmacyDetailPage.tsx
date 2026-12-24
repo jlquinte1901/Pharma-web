@@ -9,8 +9,11 @@ import {
   Phone,
   RefreshCw,
 } from 'lucide-react'
+import { DirectionsPanel } from '@/areas/customer/components/DirectionsPanel'
 import { ReportInaccuracyDialog } from '@/areas/customer/components/ReportInaccuracyDialog'
+import { useDirections } from '@/areas/customer/api/useDirections'
 import { usePreferredPharmacy } from '@/areas/customer/hooks/usePreferredPharmacy'
+import { useLocateMe } from '@/areas/customer/hooks/useLocateMe'
 import { recordEngagement } from '@/shared/lib/engagement'
 import { usePublicBranch } from '@/areas/customer/api/usePublicBranch'
 import { HoursTable } from '@/areas/customer/components/HoursTable'
@@ -20,13 +23,18 @@ import {
   asFreshness,
   availabilityExplanation,
   detailMedicine,
-  directionsUrl,
   formatAddressLines,
   formatGeneratedAt,
   formatPrice,
   phoneHref,
 } from '@/areas/customer/model/discovery/format'
-import { DEFAULT_MAP_CENTER } from '@/areas/customer/model/location'
+import type { TravelMode } from '@/areas/customer/model/discovery/directions'
+import type { GeocodeResult } from '@/areas/customer/model/discovery/types'
+import {
+  DEFAULT_MAP_CENTER,
+  activeLocationLabel,
+  useOptionalCustomerLocation,
+} from '@/areas/customer/model/location'
 import { ApiError, toApiError } from '@/shared/api/errors'
 import { routes } from '@/shared/lib/routes'
 import { cn } from '@/shared/lib/utils'
@@ -84,9 +92,33 @@ export function PharmacyDetailPage() {
   const branch = usePublicBranch(branchId, medicineId)
   const preferredHook = usePreferredPharmacy()
   const preferred = preferredHook.preferred
+  const detail = branch.data?.data
+  const locationContext = useOptionalCustomerLocation()
+  const point = locationContext?.point ?? null
+  const { locateMe, locating, error: locationError, clearError: clearLocationError } = useLocateMe()
   const [reportOpen, setReportOpen] = useState(false)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
-  const detailId = branch.data?.data.id
+  const [directionsOpen, setDirectionsOpen] = useState(false)
+  const [travelMode, setTravelMode] = useState<TravelMode>('driving')
+  const detailId = detail?.id
+  const location = detail?.location
+  const destination =
+    location &&
+    location.lat !== null &&
+    location.lng !== null &&
+    Number.isFinite(location.lat) &&
+    Number.isFinite(location.lng)
+      ? { lat: location.lat, lng: location.lng }
+      : null
+  const mapCenter = destination ?? DEFAULT_MAP_CENTER
+  const directions = useDirections({
+    origin: point ? { lat: point.lat, lng: point.lng } : null,
+    destination,
+    destinationName: detail?.name ?? 'pharmacy',
+    mode: travelMode,
+    enabled: directionsOpen,
+  })
+  const originLabel = point ? activeLocationLabel(point, '') : null
 
   useEffect(() => {
     if (detailId) {
@@ -148,21 +180,43 @@ export function PharmacyDetailPage() {
     )
   }
 
-  const detail = branch.data?.data
   const availability = asAvailability(detail?.availability)
   const freshness = asFreshness(detail?.freshness)
   const price = formatPrice(detail?.price ?? null)
   const callHref = phoneHref(detail?.phone ?? null)
   const medicineLine = detail ? detailMedicine(detail) : null
-  const location = detail?.location
-  const mapCenter =
-    location &&
-    location.lat !== null &&
-    location.lng !== null &&
-    Number.isFinite(location.lat) &&
-    Number.isFinite(location.lng)
-      ? { lat: location.lat, lng: location.lng }
-      : DEFAULT_MAP_CENTER
+
+  function openDirections() {
+    setDirectionsOpen(true)
+    clearLocationError()
+
+    if (locationContext && !locationContext.point) {
+      void findStartingPoint()
+    }
+  }
+
+  async function findStartingPoint() {
+    const coords = await locateMe()
+
+    if (coords && locationContext) {
+      locationContext.setPoint({ ...coords, origin: 'gps', label: null })
+    }
+  }
+
+  function handleStartingArea(result: GeocodeResult) {
+    locationContext?.setPoint({
+      lat: result.lat,
+      lng: result.lng,
+      origin: 'area',
+      label: result.label.slice(0, 200),
+    })
+    clearLocationError()
+  }
+
+  function handleChangeStartingPoint() {
+    locationContext?.clearPoint()
+    clearLocationError()
+  }
 
   const availabilityTone =
     availability === 'out_of_stock'
@@ -182,18 +236,34 @@ export function PharmacyDetailPage() {
     >
       <div className="absolute inset-0">
         <Suspense fallback={<MapLoading />}>
-          <PharmacyLocationMap branch={detail ?? null} center={mapCenter} />
+          <PharmacyLocationMap
+            branch={detail ?? null}
+            center={mapCenter}
+            origin={directionsOpen && point ? { lat: point.lat, lng: point.lng } : null}
+            routeGeometry={directionsOpen ? (directions.data?.geometry ?? null) : null}
+          />
         </Suspense>
       </div>
 
       <header className="pointer-events-auto absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 p-3 lg:right-auto lg:left-3 lg:w-[420px] lg:p-4 lg:pb-0">
-        <Link
-          to={backTo}
-          className="inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 px-3.5 text-sm font-semibold text-slate-700 shadow-[0_4px_18px_rgba(15,23,42,0.16)] backdrop-blur transition-colors hover:bg-white hover:text-slate-900 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Back to results
-        </Link>
+        {directionsOpen ? (
+          <button
+            type="button"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 px-3.5 text-sm font-semibold text-slate-700 shadow-[0_4px_18px_rgba(15,23,42,0.16)] backdrop-blur transition-colors hover:bg-white hover:text-slate-900 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            onClick={() => setDirectionsOpen(false)}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Back to pharmacy
+          </button>
+        ) : (
+          <Link
+            to={backTo}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 px-3.5 text-sm font-semibold text-slate-700 shadow-[0_4px_18px_rgba(15,23,42,0.16)] backdrop-blur transition-colors hover:bg-white hover:text-slate-900 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Back to results
+          </Link>
+        )}
         <Link
           to={routes.home}
           className="inline-flex items-center gap-2 rounded-full bg-white/95 py-1.5 pr-3.5 pl-2 shadow-[0_4px_18px_rgba(15,23,42,0.16)] backdrop-blur"
@@ -211,6 +281,23 @@ export function PharmacyDetailPage() {
               <DetailSkeleton />
             ) : branch.isError || !detail ? (
               errorContent(branch.error)
+            ) : directionsOpen ? (
+              <DirectionsPanel
+                destinationName={detail.name}
+                hasDestinationCoordinates={destination !== null}
+                originLabel={originLabel}
+                route={directions.data}
+                mode={travelMode}
+                onModeChange={setTravelMode}
+                isLoading={directions.isLoading}
+                error={directions.isError ? directions.error : null}
+                onRetry={() => void directions.refetch()}
+                locating={locating}
+                locationError={locationError}
+                onUseMyLocation={() => void findStartingPoint()}
+                onSelectArea={handleStartingArea}
+                onChangeStartingPoint={locationContext ? handleChangeStartingPoint : undefined}
+              />
             ) : (
               <div className="space-y-4">
                 <div className="space-y-1.5">
@@ -350,19 +437,15 @@ export function PharmacyDetailPage() {
                     ) : (
                       <span className="text-xs text-muted-foreground">No phone number listed.</span>
                     )}
-                    <a
-                      className={buttonVariants({
-                        variant: 'outline',
-                        className:
-                          'h-11 w-full rounded-full border-slate-200 bg-white px-4 text-sm font-semibold',
-                      })}
-                      href={directionsUrl(detail)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11 w-full rounded-full border-slate-200 bg-white px-4 text-sm font-semibold"
+                      onClick={openDirections}
                     >
                       <Navigation aria-hidden="true" />
                       Directions
-                    </a>
+                    </Button>
                   </div>
                 </section>
 

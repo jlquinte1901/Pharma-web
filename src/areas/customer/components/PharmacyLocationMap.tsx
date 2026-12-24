@@ -5,13 +5,20 @@ import type { PublicBranch } from '@/areas/customer/model/discovery/types'
 type PharmacyLocationMapProps = {
   branch: Pick<PublicBranch, 'id' | 'name' | 'location'> | null
   center: { lat: number; lng: number }
+  origin?: { lat: number; lng: number } | null
+  routeGeometry?: [number, number][] | null
 }
 
 /**
  * Detail-page map. Lazy-loaded so the MapLibre chunk stays out of the initial
  * customer bundle, just like the search map.
  */
-export default function PharmacyLocationMap({ branch, center }: PharmacyLocationMapProps) {
+export default function PharmacyLocationMap({
+  branch,
+  center,
+  origin = null,
+  routeGeometry = null,
+}: PharmacyLocationMapProps) {
   // Keep the detail pin above the mobile bottom sheet instead of centring it
   // behind the sheet. Desktop uses the normal map viewport centre.
   const selectedPadding = useMemo(() => {
@@ -36,7 +43,7 @@ export default function PharmacyLocationMap({ branch, center }: PharmacyLocation
       return []
     }
 
-    return [
+    const next: MapMarker[] = [
       {
         id: branch.id,
         lat: location.lat,
@@ -47,7 +54,21 @@ export default function PharmacyLocationMap({ branch, center }: PharmacyLocation
         kind: 'branch',
       },
     ]
-  }, [branch])
+
+    if (origin) {
+      next.push({
+        id: 'directions-origin',
+        lat: origin.lat,
+        lng: origin.lng,
+        state: 'origin',
+        glyph: '●',
+        label: 'Your starting point',
+        kind: 'origin',
+      })
+    }
+
+    return next
+  }, [branch, origin])
 
   return (
     <MapCanvas
@@ -58,6 +79,7 @@ export default function PharmacyLocationMap({ branch, center }: PharmacyLocation
       selectedZoom={15}
       selectedPadding={selectedPadding}
       desktopLeftPadding={424}
+      routeGeometry={routeGeometry}
       ariaLabel={`Map showing ${branch?.name ?? 'pharmacy'} location`}
     />
   )

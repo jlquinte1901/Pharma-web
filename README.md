@@ -150,6 +150,14 @@ that location took too long:
   quantity. Price is shown only when reported.
 - Pharmacy detail includes address, declared/verified location note, opening hours, Directions and
   Call buttons, listing status, and the disclaimer.
+- **In-app directions:** clicking Directions stays on the detail route and switches the panel to a
+  route view. The route line and start/destination markers are drawn on the PharmaSpot map; driving
+  and walking profiles, distance, duration, road summary, and step-by-step instructions come from
+  the public OSRM router (OpenStreetMap data). There is no Google Maps link or external map tab.
+  If there is no remembered search point, the panel asks for a starting point via device location
+  or an area search (Nominatim fallback) instead of sending the user elsewhere. The public OSRM
+  demo router is suitable for pilot traffic; self-host OSRM or use a commercial router before
+  heavy production use.
 - Initial JS for the search route stays under the 150 KB gzip budget (about 140 KB gzip:
   `index` + `customer` + shared error/status chunks). MapLibre (~274 KB gzip), the map component,
   the detail page, the legend dialog, and the MapLibre worker are separate lazy assets.

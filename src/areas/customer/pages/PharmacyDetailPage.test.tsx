@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { CustomerLocationProvider } from '@/areas/customer/components/CustomerLocationProvider'
 import { PharmacyDetailPage } from '@/areas/customer/pages/PharmacyDetailPage'
 import { DEFAULT_DISCLAIMER, buildBranchDetail } from '@/test/fixtures/customer'
 import { server } from '@/test/msw/server'
@@ -26,7 +28,14 @@ function renderDetail(initialUrl: string, detail = buildBranchDetail()) {
 
   const router = createMemoryRouter(
     [
-      { path: '/pharmacies/:branchId', element: <PharmacyDetailPage /> },
+      {
+        path: '/pharmacies/:branchId',
+        element: (
+          <CustomerLocationProvider>
+            <PharmacyDetailPage />
+          </CustomerLocationProvider>
+        ),
+      },
       { path: '/', element: <p>Search home</p> },
     ],
     { initialEntries: [initialUrl] },
@@ -74,12 +83,10 @@ describe('PharmacyDetailPage', () => {
       screen.getByText('Location declared by the pharmacy — not independently verified.'),
     ).toBeInTheDocument()
 
-    const directions = screen.getByRole('link', { name: 'Directions' })
-    expect(directions).toHaveAttribute(
-      'href',
-      'https://www.google.com/maps/dir/?api=1&destination=8.4851%2C124.6472',
-    )
-    expect(directions).toHaveAttribute('target', '_blank')
+    const directions = screen.getByRole('button', { name: 'Directions' })
+    expect(directions).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Directions' })).not.toBeInTheDocument()
+    expect(document.querySelector('a[href*="google.com/maps"]')).toBeNull()
 
     const call = screen.getByRole('link', { name: 'Call +639170000000' })
     expect(call).toHaveAttribute('href', 'tel:+639170000000')
@@ -195,5 +202,116 @@ describe('PharmacyDetailPage', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Pharmacy not found' })).toBeInTheDocument()
+  })
+
+  it('renders in-app directions from OpenStreetMap data without sending the user to Google Maps', async () => {
+    const osmRequests: string[] = []
+    const originalGeolocation = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
+    const originalPermissions = Object.getOwnPropertyDescriptor(navigator, 'permissions')
+
+    server.use(
+      http.get(/https:\/\/router\.project-osrm\.org\/route\/v1\/.*/, ({ request }) => {
+        osmRequests.push(request.url)
+
+        return HttpResponse.json({
+          code: 'Ok',
+          routes: [
+            {
+              distance: 492.4,
+              duration: 52,
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [125.5406, 8.9475],
+                  [125.5429, 8.9477],
+                ],
+              },
+              legs: [
+                {
+                  steps: [
+                    {
+                      distance: 98.5,
+                      duration: 11.8,
+                      name: 'South Montilla Boulevard',
+                      maneuver: { type: 'depart', modifier: 'straight' },
+                    },
+                    {
+                      distance: 393.9,
+                      duration: 40.2,
+                      name: 'Jose C. Aquino Avenue',
+                      maneuver: { type: 'turn', modifier: 'right' },
+                    },
+                    {
+                      distance: 0,
+                      duration: 0,
+                      name: 'Ester Luna Street',
+                      maneuver: { type: 'arrive', modifier: 'right' },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })
+      }),
+    )
+
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: vi.fn().mockResolvedValue({ state: 'granted' }) },
+    })
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: vi.fn((success: PositionCallback) => {
+          success({ coords: { latitude: 8.9475, longitude: 125.5406 } } as GeolocationPosition)
+        }),
+      },
+    })
+
+    try {
+      renderDetail('/pharmacies/branch-1?medicine_id=med-paracetamol-500&q=paracetamol')
+      expect(
+        await screen.findByRole('heading', { name: 'Demo Pharmacy - Downtown' }),
+      ).toBeInTheDocument()
+
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: 'Directions' }))
+
+      expect(await screen.findByRole('heading', { name: 'Directions' })).toBeInTheDocument()
+      expect(await screen.findByText(/Driving · 490 m/)).toBeInTheDocument()
+      expect(screen.getAllByText(/1 min/).length).toBeGreaterThan(0)
+      expect(screen.getByText('Head out on South Montilla Boulevard')).toBeInTheDocument()
+      expect(screen.getByText('Turn right onto Jose C. Aquino Avenue')).toBeInTheDocument()
+      expect(screen.getByText('Arrive at Demo Pharmacy - Downtown')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Driving' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(document.querySelector('a[href*="google.com/maps"]')).toBeNull()
+      expect(osmRequests[0]).toContain('/route/v1/driving/')
+
+      await user.click(screen.getByRole('button', { name: 'Walking' }))
+      await waitFor(() =>
+        expect(osmRequests.some((url) => url.includes('/route/v1/foot/'))).toBe(true),
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Back to pharmacy' }))
+      expect(
+        await screen.findByRole('heading', { name: 'Demo Pharmacy - Downtown' }),
+      ).toBeInTheDocument()
+    } finally {
+      if (originalGeolocation) {
+        Object.defineProperty(navigator, 'geolocation', originalGeolocation)
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).geolocation
+      }
+
+      if (originalPermissions) {
+        Object.defineProperty(navigator, 'permissions', originalPermissions)
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).permissions
+      }
+    }
   })
 })
