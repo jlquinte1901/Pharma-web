@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   asAvailability,
   availabilityExplanation,
-  directionsUrl,
   formatDistance,
   formatPrice,
   groupByRankTier,
@@ -65,7 +64,7 @@ describe('customer discovery formatting', () => {
     )
   })
 
-  it('formats distance, price, directions, and phone links', () => {
+  it('formats distance, price, and phone links', () => {
     expect(formatDistance(0.24)).toBe('240 m away')
     expect(formatDistance(1.24)).toBe('1.2 km away')
 
@@ -73,15 +72,6 @@ describe('customer discovery formatting', () => {
     expect(formatPrice(null)).toBeNull()
     expect(formatPrice({ amount: null, currency: 'PHP' })).toBeNull()
 
-    const branch = buildBranch()
-    expect(directionsUrl(branch)).toBe(
-      'https://www.google.com/maps/dir/?api=1&destination=8.4851%2C124.6472',
-    )
-    expect(
-      directionsUrl(
-        buildBranch({ location: null, address: { ...branch.address, line_1: 'Demo Street' } }),
-      ),
-    ).toContain('Demo%20Street')
     expect(phoneHref('+63 917 000 0000')).toBe('tel:+639170000000')
     expect(phoneHref(null)).toBeNull()
   })

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import type { Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl'
+import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { MarkerState } from '@/areas/customer/model/discovery/format'
 import { env } from '@/shared/lib/env'
@@ -11,11 +11,11 @@ export type MapMarker = {
   id: string
   lat: number
   lng: number
-  state: MarkerState | 'branch'
+  state: MarkerState | 'branch' | 'origin'
   glyph: string
   /** Accessible description, e.g. "Demo Pharmacy: Available, recently confirmed". */
   label: string
-  kind?: 'pharmacy' | 'branch'
+  kind?: 'pharmacy' | 'branch' | 'origin'
 }
 
 type MapCanvasProps = {
@@ -32,6 +32,8 @@ type MapCanvasProps = {
   desktopLeftPadding?: number
   /** On mobile search, move attribution below the floating search card. */
   mobileAttributionTop?: boolean
+  /** In-app route line as [lng, lat] pairs. */
+  routeGeometry?: [number, number][] | null
   onSelectMarker?: (id: string) => void
   onSearchArea?: (center: { lat: number; lng: number }) => void
   /** Called whenever panning/zooming settles, with the map's current centre. */
@@ -105,6 +107,7 @@ export default function MapCanvas({
   selectedPadding,
   desktopLeftPadding = 0,
   mobileAttributionTop = false,
+  routeGeometry = null,
   onSelectMarker,
   onSearchArea,
   onViewCenterChange,
@@ -117,6 +120,7 @@ export default function MapCanvas({
     new Map<string, { marker: Marker; element: HTMLButtonElement }>(),
   )
   const markerDataRef = useRef(markers)
+  const hadRouteRef = useRef(false)
   const onSelectMarkerRef = useRef(onSelectMarker)
   const onSearchAreaRef = useRef(onSearchArea)
   const onViewCenterChangeRef = useRef(onViewCenterChange)
@@ -300,6 +304,111 @@ export default function MapCanvas({
       })
     }
   }, [selectedId, ready, selectedZoom, selectedPadding])
+
+  useEffect(() => {
+    const map = mapRef.current
+
+    if (!ready || !map) {
+      return
+    }
+
+    const source = map.getSource('ps-route') as GeoJSONSource | undefined
+    const selected = markerDataRef.current.find((marker) => marker.id === selectedId)
+
+    if (!routeGeometry || routeGeometry.length < 2) {
+      if (source) {
+        source.setData({ type: 'FeatureCollection', features: [] })
+      }
+
+      if (hadRouteRef.current) {
+        hadRouteRef.current = false
+
+        if (selected) {
+          map.flyTo({
+            center: [selected.lng, selected.lat],
+            zoom: Math.max(map.getZoom(), selectedZoom),
+            ...(selectedPadding ? { padding: selectedPadding } : {}),
+            duration: 400,
+          })
+        }
+      }
+
+      return
+    }
+
+    hadRouteRef.current = true
+
+    const data = {
+      type: 'Feature' as const,
+      properties: {},
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: routeGeometry,
+      },
+    }
+
+    if (source) {
+      source.setData(data)
+    } else {
+      map.addSource('ps-route', { type: 'geojson', data })
+      map.addLayer({
+        id: 'ps-route-casing',
+        type: 'line',
+        source: 'ps-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 9,
+          'line-opacity': 0.9,
+        },
+      })
+      map.addLayer({
+        id: 'ps-route-line',
+        type: 'line',
+        source: 'ps-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#0f766e',
+          'line-width': 5,
+        },
+      })
+    }
+
+    let minLng = routeGeometry[0][0]
+    let maxLng = routeGeometry[0][0]
+    let minLat = routeGeometry[0][1]
+    let maxLat = routeGeometry[0][1]
+
+    for (const [lng, lat] of routeGeometry) {
+      minLng = Math.min(minLng, lng)
+      maxLng = Math.max(maxLng, lng)
+      minLat = Math.min(minLat, lat)
+      maxLat = Math.max(maxLat, lat)
+    }
+
+    const padding = selectedPadding
+      ? {
+          top: selectedPadding.top ?? 24,
+          right: selectedPadding.right ?? 24,
+          bottom: selectedPadding.bottom,
+          left: selectedPadding.left ?? 24,
+        }
+      : desktopLeftPadding > 0 && window.innerWidth >= 1024
+        ? { top: 24, right: 24, bottom: 24, left: desktopLeftPadding + 24 }
+        : undefined
+
+    map.fitBounds(
+      [
+        [minLng, minLat],
+        [maxLng, maxLat],
+      ],
+      {
+        ...(padding ? { padding } : {}),
+        maxZoom: 16,
+        duration: 600,
+      },
+    )
+  }, [ready, routeGeometry, selectedId, selectedZoom, selectedPadding, desktopLeftPadding])
 
   return (
     <div

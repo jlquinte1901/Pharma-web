@@ -195,20 +195,6 @@ export function shortAddress(branch: PublicBranch): string {
     .join(', ')
 }
 
-export function directionsUrl(branch: PublicBranch): string {
-  const destination =
-    branch.location?.lat !== null &&
-    branch.location?.lat !== undefined &&
-    branch.location?.lng !== null &&
-    branch.location?.lng !== undefined
-      ? `${branch.location.lat},${branch.location.lng}`
-      : [branch.address.line_1, branch.address.city_municipality, branch.address.province]
-          .filter(Boolean)
-          .join(', ')
-
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
-}
-
 export function phoneHref(phone: string | null): string | null {
   if (!phone) {
     return null

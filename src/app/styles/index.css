@@ -197,6 +197,18 @@
     0 4px 16px rgb(15 23 42 / 38%);
 }
 
+.ps-map-marker[data-availability='origin'] {
+  width: 24px;
+  height: 24px;
+  border: 4px solid #0f766e;
+  background-color: #ffffff;
+  color: #0f766e;
+  font-size: 12px;
+  box-shadow:
+    0 0 0 5px rgb(15 118 110 / 16%),
+    0 3px 10px rgb(15 23 42 / 28%);
+}
+
 .ps-map-marker.is-selected {
   scale: 1.2;
   box-shadow:

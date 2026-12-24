@@ -34,6 +34,11 @@ export function useCustomerLocation(): CustomerLocationValue {
   return context
 }
 
+/** For pages that can work with or without a remembered search point. */
+export function useOptionalCustomerLocation(): CustomerLocationValue | null {
+  return useContext(CustomerLocationContext)
+}
+
 export function activeLocationLabel(point: GeoPoint | null, area: string): string | null {
   if (point) {
     if (point.origin === 'gps') {
