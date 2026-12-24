@@ -43,20 +43,25 @@ const ITEMS = [
 
 export function StatusLegend() {
   return (
-    <section aria-labelledby="status-legend-heading" className="rounded-xl border bg-card p-4">
-      <h2 id="status-legend-heading" className="text-sm font-semibold">
-        What the availability labels mean
-      </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Availability is reported by pharmacies, not measured by PharmaSpot. We never show exact
-        stock counts.
-      </p>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+    <section aria-labelledby="status-legend-heading" className="space-y-4">
+      <div>
+        <h2 id="status-legend-heading" className="text-base font-semibold text-slate-900">
+          What the availability labels mean
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+          Availability is reported by pharmacies, not measured by PharmaSpot. We never show exact
+          stock counts.
+        </p>
+      </div>
+      <ul className="grid gap-3">
         {ITEMS.map((item) => (
-          <li key={item.label} className="space-y-1.5">
+          <li
+            key={item.label}
+            className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+          >
             <div className="flex flex-wrap items-center gap-1.5">{item.badge}</div>
-            <p className="text-sm font-medium">{item.label}</p>
-            <p className="text-xs text-muted-foreground">{item.description}</p>
+            <p className="text-sm font-semibold text-slate-800">{item.label}</p>
+            <p className="text-xs leading-relaxed text-slate-500">{item.description}</p>
           </li>
         ))}
       </ul>

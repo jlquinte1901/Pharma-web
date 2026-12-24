@@ -87,45 +87,81 @@ ESLint boundaries enforce:
 - `/admin`
 - `/forbidden`
 
-Map preview and address search require `VITE_MAP_STYLE_URL` on the frontend and `MAPBOX_ACCESS_TOKEN`
-on the API. Without them, the branch form still supports manual coordinates and device location.
+Map preview uses `VITE_MAP_STYLE_URL` when set and otherwise falls back to OpenStreetMap raster
+tiles. API address search requires `MAPBOX_ACCESS_TOKEN`; without it, the branch form still supports
+manual coordinates and device location, and the customer area search falls back to OpenStreetMap
+Nominatim.
+
+## Location troubleshooting (Windows)
+
+Browser permission alone is not enough: Windows must also allow location. If the browser reports
+that location took too long:
+
+1. Open **Settings → Privacy & security → Location** and turn on **Location services** and
+   **Let desktop apps access your location**.
+2. Make sure the Windows Geolocation Service (`lfsvc`) is running. With an elevated PowerShell:
+
+   ```powershell
+   Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' -Name Value -Value 'Allow'
+   Set-Service lfsvc -StartupType Manual
+   Start-Service lfsvc
+   ```
+
+3. Fully close and reopen the browser after changing the Windows setting.
+4. If device location still fails, use **Use map centre** after panning the map, or **Filters →
+   Search an area** (no manual coordinates needed).
 
 ## Customer search (F3)
 
-- Search-first home with 250 ms debounced medicine autocomplete. React Query aborts in-flight
-  suggestion requests when the term changes. Picking a suggestion fills strength and dosage-form
-  chips that can be removed.
+- **Map-first home:** the map loads immediately at the Butuan City demo centre; there is no
+  "choose location" wall and no GPS prompt until the customer taps the locate button.
+  `VITE_MAP_STYLE_URL` can point at any MapLibre style; when it is empty, a zero-config
+  OpenStreetMap raster fallback is used so tiles, labels and panning work out of the box.
+- **Responsive layout:** on desktop (≥1024 px) the map fills the viewport with a floating
+  400 px panel on the left. On mobile (360 px first) a compact search card floats at the top,
+  locate/info buttons and "Search this area" float over the map, and results live in a
+  draggable-height bottom sheet. Opening a pharmacy detail keeps the map behind an overlay panel
+  (`/pharmacies/:branchId` still works as a direct link); the mobile detail pin is padded above
+  the sheet so it stays visible.
+- 250 ms debounced medicine autocomplete. React Query aborts in-flight suggestion requests when
+  the term changes. Picking a suggestion fills strength and dosage-form chips that can be removed.
 - Search is anonymous by design, like a maps app: the customer header has no sign-in prompt and
   no pharmacy-portal buttons. A small "Pharmacy portal" link in the footer goes to `/portal`
   (owners/staff can also open `/portal` directly); the portal login page links back to search.
   The API client only redirects 401/403 responses to login/forbidden inside `/portal` and `/admin`,
   so public pages never pull a customer into the portal auth flow.
 - Search state lives in the URL as `?q=&strength=&form=&radius=&area=`. Customer coordinates are
-  held in memory only (never in the URL, localStorage, or sessionStorage), and the customer must
-  tap "Use my location" before the browser is asked for geolocation.
-- Location options: device location, area search through `/v1/public/geocode`, or manual
-  coordinates as a fallback when area search is not configured. Radius chips: 2 / 5 / 10 km and a
-  wider 25 km option.
+  held in memory only (never in the URL, localStorage, or sessionStorage). "Search this area"
+  uses the current map centre and moves the in-memory search point without adding coordinates to
+  the URL.
+- Location options are progressive: the locate button on the map requests device location only
+  on an explicit tap; the Filters panel contains radius chips (2 / 5 / 10 km plus a wider 25 km
+  option), area search through `/v1/public/geocode` (falling back to OpenStreetMap Nominatim when
+  the API geocoder is not configured), and manual coordinates as a last resort. Device location
+  first accepts a recent cached fix, then retries for a fresh fix; if it fails, a notice offers
+  one-tap **Use map centre**, **Try again**, and optional manual coordinates. The manual form is
+  never forced open.
 - Results are grouped by the API's `rank_tier` (1 fresh available, 2 overdue available, 3 unknown
-  freshness, 4 reported out of stock, 5 not listed) and the client never re-ranks them.
-- List/Map toggle: the map is lazy-loaded together with MapLibre. When `VITE_MAP_STYLE_URL` is
-  empty, the map shows a blank marker canvas (markers still work, dragging + "Search this area"
-  moves the in-memory search point). Marker and card selection stay in sync.
+  freshness, 4 reported out of stock, 5 not listed) and the client never re-ranks them. Cards use
+  a status colour rail; tapping a card's pin action flies the map to that pharmacy and tapping a
+  marker selects and reveals its card. The availability legend is an info popover, not a
+  permanent block, and its dialog is lazy-loaded.
 - Every result and detail view shows availability with freshness, and never renders a stock
   quantity. Price is shown only when reported.
 - Pharmacy detail includes address, declared/verified location note, opening hours, Directions and
   Call buttons, listing status, and the disclaimer.
-- Initial JS for the search route (before opening the map or a detail page) is about 139 KB gzip:
-  `index` 112.4 KB + `customer` 14.7 KB + `error-state` 10.5 KB + `useMutation` 1.0 KB.
-  MapLibre (~274 KB gzip), the map component, the detail page, and the MapLibre worker are
-  separate lazy assets. `maplibre-gl` is excluded from Vite dependency pre-bundling so its worker
-  URL resolves in dev, and the build emits `assets/maplibre-gl-worker.mjs` for production.
+- Initial JS for the search route stays under the 150 KB gzip budget (about 140 KB gzip:
+  `index` + `customer` + shared error/status chunks). MapLibre (~274 KB gzip), the map component,
+  the detail page, the legend dialog, and the MapLibre worker are separate lazy assets.
+  `maplibre-gl` is excluded from Vite dependency pre-bundling so its worker URL resolves in dev,
+  and the build emits `assets/maplibre-gl-worker.mjs` for production.
 
 ### Demo searches (seed data around Butuan City: 8.9475, 125.5406)
 
-The 9 demo branches are in Butuan City, Agusan del Norte 8600 (Montilla Boulevard). Because Mapbox
-is not configured, use "Enter coordinates manually" with `8.9475` / `125.5406` (or allow browser
-location if you are in the area). Radius 10 km shows all 9 demo branches; 5 km shows 8.
+The 9 demo branches are in Butuan City, Agusan del Norte 8600 (Montilla Boulevard). The customer
+map already opens on Butuan City with OpenStreetMap tiles. To set the search point, tap "Search
+this area", use the locate button (if you are in the area), or open Filters → "Enter coordinates
+manually" and use `8.9475` / `125.5406`. Radius 10 km shows all 9 demo branches; 5 km shows 8.
 
 | Search                                           | Expected tiers                                     |
 | ------------------------------------------------ | -------------------------------------------------- |
